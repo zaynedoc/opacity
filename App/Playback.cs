@@ -285,7 +285,6 @@ internal partial class Shell
             Info("No tracks are available. Reconnect the drive or refresh the library.");
             return;
         }
-        repeat = false;
         shuffle = shuffled;
         if (!shuffled)
         {
@@ -316,7 +315,7 @@ internal partial class Shell
         }
         playingMix = playlist;
         pendingPlaylistStart = playlist != null;
-        past = items.Take(index).ToList();
+        past = items.Take(index).Where(x => !x.Missing).ToList();
         queue = items.Skip(index + 1).Where(x => !x.Missing).ToList();
         if (shuffle)
             ShuffleQueue();
@@ -364,6 +363,34 @@ internal partial class Shell
         catch (Exception ex) { Error(ex.Message); }
     }
     static MediaPlaybackItem Item(Song s) => new(MediaSource.CreateFromUri(new Uri(s.Path)));
+    // The current list is past + song + queue, including duplicates and queue edits.
+    Song? NextInList => queue.Count > 0 ? queue[0] : repeat ? past.FirstOrDefault() ?? song : null;
+
+    Song? Advance()
+    {
+        if (NextInList is not Song next) return null;
+        if (song != null) past.Add(song);
+        if (queue.Count == 0) (queue, past) = (past, queue);
+        queue.RemoveAt(0);
+        return next;
+    }
+
+    void PlayQueued(int index)
+    {
+        if ((uint)index >= queue.Count) return;
+        if (!File.Exists(queue[index].Path))
+        {
+            Info("This track is unavailable. Reconnect the drive or refresh the library.");
+            return;
+        }
+        // Jump within the list without discarding its beginning.
+        if (song != null) past.Add(song);
+        past.AddRange(queue.Take(index));
+        var next = queue[index];
+        queue.RemoveRange(0, index + 1);
+        Open(next);
+    }
+
     void PrepareNext()
     {
         if (chain == null || active == null || song == null)
@@ -372,10 +399,10 @@ internal partial class Shell
         int i = list.IndexOf(active);
         if (i < 0)
             return;
-        while (list.Count > i + 1)
-            list.RemoveAt(list.Count - 1);
-        if (repeat || queue.Count > 0)
-            list.Add(Item(repeat ? song : queue[0]));
+        // History lives in past. Bound the native list across long loops.
+        while (i-- > 0) list.RemoveAt(0);
+        while (list.Count > 1) list.RemoveAt(list.Count - 1);
+        if (NextInList is Song next) list.Add(Item(next));
     }
     void End()
     {
@@ -393,14 +420,9 @@ internal partial class Shell
             }
         }
         active = null;
-        if (repeat || queue.Count > 0)
+        if (Advance() is Song next)
         {
-            if (!repeat)
-            {
-                past.Add(song);
-                song = queue[0];
-                queue.RemoveAt(0);
-            }
+            song = next;
             duration = song.Seconds;
             listen = new();
             active = chain.CurrentItem;
@@ -442,19 +464,15 @@ internal partial class Shell
     }
     void Next()
     {
-        if (queue.Count == 0)
+        if (Advance() is Song next)
         {
-            active = null;
-            chain = null;
-            player.Source = null;
-            RefreshPlayer();
+            Open(next);
             return;
         }
-        if (song != null)
-            past.Add(song);
-        var s = queue[0];
-        queue.RemoveAt(0);
-        Open(s);
+        active = null;
+        chain = null;
+        player.Source = null;
+        RefreshPlayer();
     }
     void Previous()
     {
@@ -463,7 +481,7 @@ internal partial class Shell
             Seek(0);
             return;
         }
-        if (past.Count == 0)
+        if (past.Count == 0 && (!repeat || queue.Count == 0))
         {
             if (song != null)
                 Open(song);
@@ -471,6 +489,7 @@ internal partial class Shell
         }
         if (song != null)
             queue.Insert(0, song);
+        if (past.Count == 0) (queue, past) = (past, queue);
         var s = past[^1];
         past.RemoveAt(past.Count - 1);
         Open(s);

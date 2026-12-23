@@ -156,7 +156,7 @@ internal partial class Shell
         var mix = IconButton(big ? 28 : 1, "Shuffle", Shuffle);
         var prev = IconButton(big ? 29 : 2, "Previous", Previous);
         var next = IconButton(big ? 31 : 4, "Next", Next);
-        var loop = IconButton(big ? 32 : 5, "Repeat one", () => { repeat = !repeat; ChangeQueue(); });
+        var loop = IconButton(big ? 32 : 5, "Repeat list", () => { repeat = !repeat; ChangeQueue(); });
         StyleToggle(loop, repeat);
         StyleToggle(mix, shuffle);
         var toggle = IconButton(big ? 30 : 3, "Play or pause", Toggle, big ? 80 : 44);
@@ -247,7 +247,7 @@ internal partial class Shell
             var body = Rows("58", "*");
             Place(body, top);
             if (queue.Count == 0)
-                Place(body, T("The queue is empty.", 18, 400, Muted), 1);
+                Place(body, Center(T("Queue is empty", 18, 400, Muted)), 1);
             else
                 Place(body, QueueList(w), 1);
             Place(panel, Pad(Card(body, 33), Math.Min(72, w * .045), 0, 0, 0), 0, 1);
@@ -272,7 +272,7 @@ internal partial class Shell
             Place(row, Art(item.Cover, 60), 0, 1);
             var labels = V(T(item.Title, width < 1100 ? 17 : 20, 500), Space(4), T(item.Artist, 17, 400, Muted));
             labels.VerticalAlignment = VerticalAlignment.Center;
-            Place(row, Btn(Pad(labels, 0, 0, 14, 0), () => Play(queue.ToList(), index)), 0, 2);
+            Place(row, Btn(Pad(labels, 0, 0, 14, 0), () => PlayQueued(index)), 0, 2);
             Place(row, T(Clock(item.Seconds), 17, 400, Muted), 0, 3);
             var dots = IconButton(37, "Queue options", () => Options(index), 42);
             dots.Name = "RowOptions";
@@ -304,7 +304,7 @@ internal partial class Shell
                 var item = queue[from];
                 queue.RemoveAt(from);
                 queue.Insert(to, item);
-                if ((from == 0 || to == 0) && !repeat) PrepareNext();
+                if (from == 0 || to == 0) PrepareNext();
                 RefreshPlayer();
             });
         }

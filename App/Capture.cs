@@ -106,6 +106,16 @@ internal partial class Shell
                             try { Render(); Capture("Recents"); }
                             finally { mixes.Remove(sample); }
                         }
+                        if (name == "Queue" && width == 1000)
+                        {
+                            var upcoming = queue;
+                            queue = [];
+                            Render();
+                            Capture("EmptyQueue");
+                            queue = upcoming;
+                            Render();
+                            Layout();
+                        }
                         if (name == "Queue" && width == 1000 && queue.Count >= 3)
                         {
                             var list = Descendants<SongList>(host).Single();

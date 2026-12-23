@@ -209,7 +209,7 @@ internal partial class Shell
             bool muted = player.IsMuted;
             if (!muted) Click(Control("Mute"));
             string startPage = page, startDetail = detail;
-            foreach (string name in new[] { "Shuffle", "Repeat one", "Playback options", "Up next" })
+            foreach (string name in new[] { "Shuffle", "Repeat list", "Playback options", "Up next" })
             {
                 var off = Control(name);
                 Check(off.Opacity == Control("Mute").Opacity && off.Opacity == .4, page + " " + name + " matches muted speaker");
@@ -270,8 +270,17 @@ internal partial class Shell
         {
             var before = songs.Take(3).ToArray();
             var savedQueue = queue;
-            queue = before.ToList();
+            queue = [];
             Navigate("Queue");
+            UpdateLayout();
+            var empty = Descendants<TextBlock>(host).Single(t => t.Text == "Queue is empty");
+            var body = (Grid)empty.Parent;
+            var center = empty.TranslatePoint(new Point(empty.ActualWidth / 2, empty.ActualHeight / 2), body);
+            Check(Math.Abs(center.X - body.ActualWidth / 2) < 1 &&
+                Math.Abs(center.Y - (body.ActualHeight + body.RowDefinitions[0].ActualHeight) / 2) < 1,
+                "empty queue label centered in list area");
+            queue = before.ToList();
+            Render();
             UpdateLayout();
             SongList VisibleList() => Descendants<SongList>(host).Single();
             static Point Handle(SongList view, int index)
