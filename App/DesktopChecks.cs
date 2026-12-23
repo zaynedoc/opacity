@@ -92,6 +92,50 @@ internal partial class Shell
         SetScale(initial, save: false);
         UpdateLayout();
 
+        void CheckWheel(ScrollViewer viewer, string name)
+        {
+            if (SystemParameters.WheelScrollLines <= 0 || viewer.ScrollableHeight < SystemParameters.WheelScrollLines * 24)
+                return;
+            var target = Descendants<ScrollContentPresenter>(viewer).First();
+            double Wheel(int delta)
+            {
+                var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
+                    { RoutedEvent = Mouse.PreviewMouseWheelEvent };
+                target.RaiseEvent(args);
+                if (!args.Handled)
+                {
+                    args.RoutedEvent = Mouse.MouseWheelEvent;
+                    target.RaiseEvent(args);
+                }
+                UpdateLayout();
+                return viewer.VerticalOffset;
+            }
+            int saved = scrollSpeed;
+            scrollSpeed = 100;
+            double originalStep = Wheel(-120);
+            viewer.ScrollToTop();
+            UpdateLayout();
+            scrollSpeed = DefaultScrollSpeed;
+            double faster = Wheel(-120);
+            Check(originalStep > 0 && Math.Abs(faster - originalStep * 1.2) <= 1,
+                $"{name} wheel speed {originalStep:0.##} to {faster:0.##}");
+            Check(Math.Abs(Wheel(60) - faster / 2) <= 1 && Wheel(120) == 0, name + " partial wheel and upper bound");
+            scrollSpeed = saved;
+        }
+        Navigate("Settings");
+        UpdateLayout();
+        var settingsScroll = Descendants<ScrollViewer>(host).First(v => v.Content is StackPanel);
+        CheckWheel(settingsScroll, "Settings");
+        Button SpeedButton(string tip) => Descendants<Button>(host).Single(b => b.ToolTip as string == tip);
+        int savedSpeed = scrollSpeed;
+        Click(SpeedButton("Reset scroll speed"));
+        Click(SpeedButton("Scroll faster"));
+        Check(scrollSpeed == 130 && db.Get("scrollSpeed", 0) == 130, "scroll speed changes and persists");
+        Click(SpeedButton("Scroll slower"));
+        Check(scrollSpeed == 120, "scroll speed decreases");
+        scrollSpeed = savedSpeed;
+        db.Put("scrollSpeed", savedSpeed);
+
         var menu = BuildMenu(null, ("Add music folder…", () => { }
         ), ("Return home", () => { }
         ),
@@ -143,6 +187,7 @@ internal partial class Shell
         CheckTransport();
         var list = Descendants<SongList>(host).Single();
         var scroller = Descendants<ScrollViewer>(list).First();
+        CheckWheel(scroller, "Song list");
         scroller.ScrollToVerticalOffset(440);
         UpdateLayout();
         var offset = scroller.VerticalOffset;

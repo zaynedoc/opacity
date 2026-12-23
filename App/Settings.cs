@@ -104,7 +104,11 @@ internal partial class Shell
         var stack = V(T("Settings", 38, 700));
         if (songs.Count == 0)
             stack.Children.Add(sources);
-        stack.Children.Add(V(Heading("Appearance"), Group(Setting("Theme", theme), Setting("Interface size", ScaleControls(), "Use Ctrl + or Ctrl − to zoom. Ctrl 0 resets to 75%.", 90)), Heading("Discord Rich Presence"), settings, Heading("Library data"), data));
+        stack.Children.Add(V(Heading("Appearance"), Group(
+            Setting("Theme", theme),
+            Setting("Interface size", ScaleControls(), "Use Ctrl + or Ctrl − to zoom. Ctrl 0 resets to 75%.", 90),
+            Setting("Scroll speed", ScrollSpeedControls(), $"100% uses Windows wheel speed. Reset returns to {DefaultScrollSpeed}%.", 90)),
+            Heading("Discord Rich Presence"), settings, Heading("Library data"), data));
         if (songs.Count > 0)
             stack.Children.Add(sources);
         view = Scroll(stack);

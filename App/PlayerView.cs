@@ -90,6 +90,7 @@ internal partial class Shell
             FontFamily = Face,
             FontSize = 18 * scalePercent / 100d
         };
+        m.PreviewMouseWheel += ScrollWheel;
         foreach (var (label, action) in actions)
         {
             var mi = new MenuItem { Header = label };

@@ -38,6 +38,60 @@ internal partial class Shell
         return H(less, label, more, Gap(12), ActionButton("Reset", () => SetScale(DefaultScale)));
     }
 
+    const int DefaultScrollSpeed = 120, MinScrollSpeed = 50, MaxScrollSpeed = 200;
+    int scrollSpeed;
+    void ScrollWheel(object sender, MouseWheelEventArgs e)
+    {
+        // Preserve native handling at 100%, including Windows page-at-a-time scrolling.
+        int lines = SystemParameters.WheelScrollLines;
+        if (scrollSpeed == 100 || lines <= 0 || e.Delta == 0) return;
+
+        // Use the innermost scrollable pane. SongList uses pixel scrolling too.
+        for (var node = e.OriginalSource as Visual; node != null; node = VisualTreeHelper.GetParent(node) as Visual)
+        {
+            if (node is not ScrollViewer viewer || viewer.ScrollableHeight <= 0 ||
+                viewer.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled) continue;
+            const double lineHeight = 16; // WPF physical scrolling, in device-independent units
+            double distance = e.Delta / (double)Mouse.MouseWheelDeltaForOneLine * lines * lineHeight * scrollSpeed / 100;
+            double target = Math.Clamp(viewer.VerticalOffset - distance, 0, viewer.ScrollableHeight);
+            if (target == viewer.VerticalOffset) continue;
+            viewer.ScrollToVerticalOffset(target);
+            e.Handled = true;
+            return;
+        }
+    }
+
+    FrameworkElement ScrollSpeedControls()
+    {
+        var label = Center(T("", 18, 500));
+        label.Width = 86;
+        label.TextAlignment = TextAlignment.Center;
+        Button less = null!, more = null!;
+        less = ActionButton("−", () => Change(scrollSpeed - 10));
+        more = ActionButton("+", () => Change(scrollSpeed + 10));
+        var reset = ActionButton("Reset", () => Change(DefaultScrollSpeed));
+        less.ToolTip = "Scroll slower";
+        more.ToolTip = "Scroll faster";
+        reset.ToolTip = "Reset scroll speed";
+        foreach (var button in new[] { less, more, reset })
+            System.Windows.Automation.AutomationProperties.SetName(button, (string)button.ToolTip);
+
+        void Change(int percent)
+        {
+            scrollSpeed = Math.Clamp(percent, MinScrollSpeed, MaxScrollSpeed);
+            db.Put("scrollSpeed", scrollSpeed);
+            Update();
+        }
+        void Update()
+        {
+            label.Text = scrollSpeed + "%";
+            less.IsEnabled = scrollSpeed > MinScrollSpeed;
+            more.IsEnabled = scrollSpeed < MaxScrollSpeed;
+        }
+        Update();
+        return H(less, label, more, Gap(12), reset);
+    }
+
     Button HistoryButton(bool next)
     {
         // Use a full-opacity vector. The button template applies disabled opacity exactly once.
@@ -60,6 +114,8 @@ internal partial class Shell
     }
     void ConnectNavigation()
     {
+        scrollSpeed = Math.Clamp(db.Get("scrollSpeed", DefaultScrollSpeed), MinScrollSpeed, MaxScrollSpeed);
+        PreviewMouseWheel += ScrollWheel;
         CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseBack,
             (_, e) => { Go(-1); e.Handled = true; },
             (_, e) => { e.CanExecute = overlay == null && back.Count > 0; e.Handled = true; }));
