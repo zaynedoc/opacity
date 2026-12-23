@@ -105,6 +105,13 @@ internal partial class Shell
             Check(new[] { home, library, settings, rip, backButton, forwardButton }.All(b =>
                 b.Content is System.Windows.Shapes.Path { StrokeThickness: 2, Width: 26, Height: 26, Stretch: Stretch.None }),
                 $"uniform navigation stroke at {percent}%");
+            var house = (System.Windows.Shapes.Path)home.Content;
+            var stroke = new Pen(house.Stroke, house.StrokeThickness)
+            {
+                StartLineCap = house.StrokeStartLineCap, EndLineCap = house.StrokeEndLineCap, LineJoin = house.StrokeLineJoin
+            };
+            var homeCorner = house.TranslatePoint(house.Data.GetRenderBounds(stroke).TopLeft, header);
+            Check(Math.Abs(homeCorner.X - homeCorner.Y) < 1, $"equal Home margins at {percent}%");
             var glyph = (FrameworkElement)close.Content;
             Point corner = glyph.TranslatePoint(new Point(glyph.ActualWidth, 0), header);
             Check(X(home) < X(library) && X(library) < X(settings) && Math.Abs(X(rip) - X(settings) - (X(settings) - X(library))) < 1.5

@@ -90,7 +90,7 @@ internal partial class Shell : Window
             Opacity = 0;
             ShowActivated = false;
         }
-        homeButton = GlyphButton("Home", "M2,11.5 L12,3 Q13,2.2 14,3 L24,11.5 M5,9 V21 Q5,23 7,23 H10 V15 H16 V23 H19 Q21,23 21,21 V9",
+        homeButton = GlyphButton("Home", "M2,11.5 L12,2.4 Q13,1.6 14,2.4 L24,11.5 M5,8.8 V21 Q5,23 7,23 H10 V15 H16 V23 H19 Q21,23 21,21 V8.8",
             () => Navigate("Home"));
         libraryButton = GlyphButton("Library", "M4,3 H10 L13,6 H22 Q24,6 24,8 V21 Q24,23 22,23 H4 Q2,23 2,21 V5 Q2,3 4,3 Z M8,17 H18",
             () => Navigate("Albums"));
@@ -109,7 +109,9 @@ internal partial class Shell : Window
         var rip = GlyphButton("Rip CD", "M9.2,11.4 L13,15.2 16.8,11.4 M2.5,13 A10.5,10.5 0 1 1 23.5,13 A10.5,10.5 0 1 1 2.5,13 Z",
             () => Info("CD ripping is planned for the next build."));
         var left = H(homeButton, Gap(4), libraryButton, Gap(4), settingsButton, Gap(4), rip);
-        left.Margin = new Thickness(18, 0, 18, 0);
+        // Match the top inset and keep the search group in its existing position.
+        double inset = (HeaderHeight - homeButton.Width) / 2;
+        left.Margin = new Thickness(inset, 0, 36 - inset, 0);
         Place(header, left);
 
         var shell = Cols("40", "*");
