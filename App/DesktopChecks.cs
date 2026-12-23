@@ -64,18 +64,31 @@ internal partial class Shell
         Navigate("Settings");
         Click(backButton);
         Check(page == "Search" && search.Text == "Eve" && forwardButton.IsEnabled, "search restored");
+        var home = Descendants<Button>(header).Single(b => b.ToolTip as string == "Home");
+        Click(home);
+        Check(page == "Home" && search.Text == "" && !typing.IsEnabled && !forwardButton.IsEnabled,
+            "Home clears search and future history");
+        Click(home);
+        Click(backButton);
+        Check(page == "Search" && search.Text == "Eve", "Home adds one history entry and preserves the search");
         Navigate("Tracks");
         Check(!forwardButton.IsEnabled && !typing.IsEnabled, "new route discards future history");
         int initial = scalePercent;
-        foreach (int percent in new[] { 70, 75, 85, 100 })
+        double initialWidth = Width;
+        Width = MinWidth;
+        for (int percent = 70; percent <= 100; percent += 5)
         {
             SetScale(percent, save: false);
             UpdateLayout();
+            var left = (FrameworkElement)header.Children[0];
             var box = (Border)header.Children[1];
             var right = (FrameworkElement)header.Children[2];
             var edge = box.TranslatePoint(new Point(box.ActualWidth, 0), header).X;
-            Check(edge < right.TranslatePoint(new Point(), header).X && Hit(backButton), $"layout and Back at {percent}%");
+            Check(left.TranslatePoint(new Point(left.ActualWidth, 0), header).X < box.TranslatePoint(new Point(), header).X
+                && edge < right.TranslatePoint(new Point(), header).X && search.ActualWidth > 80
+                && Hit(backButton) && Hit(home) && Hit(library), $"minimum-width header at {percent}%");
         }
+        Width = initialWidth;
         SetScale(initial, save: false);
         UpdateLayout();
 

@@ -40,6 +40,16 @@ internal partial class Shell : Window
     readonly Grid frame = Rows("84", "*");
     readonly WindowChrome chrome = new() { GlassFrameThickness = new Thickness(0), ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = false, CornerRadius = new CornerRadius(0) };
     readonly Button backButton, forwardButton;
+    readonly System.Windows.Shapes.Path homeIcon = new()
+    {
+        Data = Geometry.Parse("M2,11.5 L12,3 Q13,2.2 14,3 L24,11.5 M5,9 V21 Q5,23 7,23 H10 V15 H16 V23 H19 Q21,23 21,21 V9"),
+        Width = 26, Height = 26,
+        Stroke = BrushOf(Ink),
+        StrokeThickness = 2,
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round,
+        StrokeLineJoin = PenLineJoin.Round
+    };
     readonly TextBox search = Field("");
     readonly Grid header = new() { Height = 84 };
     readonly string[] args;
@@ -80,9 +90,11 @@ internal partial class Shell : Window
     }
     void InitHeader()
     {
+        var home = Btn(homeIcon, () => Navigate("Home"), "Home", 44, 44);
+        home.HorizontalContentAlignment = HorizontalAlignment.Center;
         var library = Btn(H(I(14), Gap(8), T("Library", 18, 500)), () => Navigate("Albums"), "Library", 42, surface: true);
         library.Padding = new Thickness(13, 0, 13, 0);
-        var left = H(backButton, forwardButton, Pad(Box(null, "#343740", 0, 2, 22), 7, 0), library);
+        var left = H(backButton, forwardButton, home, Pad(Box(null, "#343740", 0, 2, 22), 7, 0), library);
         left.HorizontalAlignment = HorizontalAlignment.Left;
         left.Margin = new Thickness(22, 0, 0, 0);
         var right = H(ActionButton("Rip CD", () => Info("CD ripping is planned for the next build."), false, 16),
@@ -114,9 +126,13 @@ internal partial class Shell : Window
         }
         void FitSearch(object sender, SizeChangedEventArgs e)
         {
-            double start = left.ActualWidth + left.Margin.Left + 20;
-            double end = header.ActualWidth - right.ActualWidth - right.Margin.Right - 20;
-            box.Width = Math.Clamp(end - start, 150, 480);
+            double leftEdge = left.ActualWidth + left.Margin.Left;
+            double rightEdge = header.ActualWidth - right.ActualWidth - right.Margin.Right;
+            double gap = Math.Clamp((rightEdge - leftEdge - 200) / 2, 12, 20);
+            double start = leftEdge + gap;
+            double end = rightEdge - gap;
+            box.Width = Math.Clamp(end - start, 0, 480);
+            hint.Text = box.Width < 188 ? "Search" : "Search library";
             double x = Math.Max(start, Math.Min((header.ActualWidth - box.Width) / 2, end - box.Width));
             box.Margin = new Thickness(x, 0, 0, 0);
         }
