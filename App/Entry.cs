@@ -70,14 +70,4 @@ internal partial class Shell : Window {
         header.SizeChanged+=(_,_)=>{box.Width=Math.Clamp(header.ActualWidth-820,190,480);box.Margin=new Thickness(-Math.Clamp(1320-header.ActualWidth,0,205),0,0,0);};
     }
     void Info(string message)=>MessageBox.Show(this,message,Title,MessageBoxButton.OK,MessageBoxImage.Information);
-    void Start(){
-        var status=T("Choose a local track",22);
-        Place(host,Card(H(ActionButton("Open music",()=>{
-            var d=new Microsoft.Win32.OpenFileDialog{Filter="Audio|*.mp3;*.flac;*.wav;*.m4a"};
-            if(d.ShowDialog(this)==true){player.Source=MediaSource.CreateFromUri(new Uri(d.FileName));player.Play();status.Text=Path.GetFileName(d.FileName);}
-        },true),Gap(22),status,Gap(26),IconButton(3,"Pause",()=>player.Pause()),IconButton(4,"Resume",()=>player.Play())),16));
-        if(args.Contains("--smoke")) Dispatcher.InvokeAsync(Close,DispatcherPriority.ApplicationIdle);
-    }
-    void Navigate(string name){} void Go(int i){} void SearchChanged(){} void LayoutMenu(){}
 }
-

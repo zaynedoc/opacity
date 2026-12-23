@@ -20,3 +20,9 @@ if(args.Length>1){
         Check(lib.Load().Sum(x=>x.Plays)==9833,"preserve on failure");
     }
 }
+var half=new Listen();half.Seek(2);half.Sample(3);half.Sample(4);
+Check(half.Finish(4,true)&&!half.Finish(4,true),"50% once");
+var less=new Listen();less.Seek(2.1);less.Sample(4);
+Check(!less.Finish(4,true),"under half");
+var skip=new Listen();skip.Sample(2);Check(!skip.Finish(4,false),"manual skip");
+if(args.Length==1&&System.IO.Directory.Exists(System.IO.Path.Combine(args[0],"audio")))Console.WriteLine(lib.Import("",false,System.IO.Path.Combine(args[0],"audio"),_=>{}));
