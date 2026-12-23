@@ -45,6 +45,9 @@ internal partial class Shell : Window {
         WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=72,GlassFrameThickness=new Thickness(0),ResizeBorderThickness=new Thickness(6),UseAeroCaptionButtons=false,CornerRadius=new CornerRadius(0)});
         var frame=Rows("84","*");Place(frame,header);Place(frame,host,1);Content=frame;
         StateChanged+=(_,_)=>frame.Margin=new Thickness(WindowState==WindowState.Maximized?8:0);
+        if(Environment.GetEnvironmentVariable("OPACITY_PROFILE")!=null&&a.Any(x=>x is "--capture" or "--smoke" or "--check-player")){
+            ShowInTaskbar=false;Opacity=0;ShowActivated=false;
+        }
         InitHeader();
         Loaded+=(_,_)=>Start();
         Closed+=(_,_)=>player.Dispose();

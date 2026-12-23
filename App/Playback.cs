@@ -60,6 +60,7 @@ internal partial class Shell {
     void Start(){
         if(args.Contains("--smoke")){Dispatcher.InvokeAsync(Close,DispatcherPriority.ApplicationIdle);return;}
         player.Volume=Math.Clamp(db.Get("volume",.36),0,1);
+        rankingOrder=db.Get("ranks",rankingOrder);
         LoadLibrary();
         Configure();
         resize.Tick+=(_,_)=>{resize.Stop();Render();};
@@ -82,6 +83,7 @@ internal partial class Shell {
             else if(e.Key==Key.MediaNextTrack)Next();
             else if(e.Key==Key.MediaPreviousTrack)Previous();
             else if(e.Key==Key.Escape)Go(-1);
+            else if(e.Key==Key.Home)Navigate("Home");
             else if(e.Key==Key.F&&Keyboard.Modifiers==ModifierKeys.Control){search.Focus();search.SelectAll();}
         };
         Closed+=(_,_)=>{closing=true;tick.Stop();resize.Stop();typing.Stop();};
@@ -96,13 +98,14 @@ internal partial class Shell {
     void Dispatch(Action action){if(!closing)Dispatcher.BeginInvoke(new Action(()=>{if(!closing)action();}));}
     void Navigate(string target,string key=""){
         if(target!="Search"&&search.Text!=""){search.Clear();typing.Stop();query="";}
-        if(page!=target||detail!=key){back.Push((page,detail));forward.Clear();}
+        if(target=="Search")key=query;
+        if(page!=target||detail!=key){if(page!=target||target!="Search")back.Push((page,detail));forward.Clear();}
         page=target;detail=key;Render();
     }
     void Go(int dir){
         var stack=dir<0?back:forward;
         if(!stack.TryPop(out var dest)){if(dir<0)Navigate("Home");return;}
-        (dir<0?forward:back).Push((page,detail));(page,detail)=dest;Render();
+        (dir<0?forward:back).Push((page,detail));(page,detail)=dest;query=page=="Search"?detail:"";search.Text=query;typing.Stop();Render();
     }
     void SearchChanged(){typing.Stop();typing.Start();}
     void Render(){
