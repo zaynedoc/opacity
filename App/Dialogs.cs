@@ -7,6 +7,8 @@ internal partial class Shell
     {
         if (overlay == null)
             return;
+        lookup?.Cancel();
+        lookup = null;
         frame.Children.Remove(overlay);
         overlay = null;
         header.IsHitTestVisible = host.IsHitTestVisible = true;

@@ -74,6 +74,22 @@ internal sealed class Library
         using var db = Open();
         Exec(db, "UPDATE moves SET accepted=$0 WHERE old=$1", accept ? 1 : 0, from);
     }
+    const string EditsKey = "metadata";
+    internal void CommitMetadata(TagChange[] batch)
+    {
+        var edits = Get(EditsKey, new Dictionary<string, Dictionary<string, string>>());
+        foreach (var edit in batch)
+        {
+            string id = edit.Track.Song.Id;
+            if (!edits.TryGetValue(id, out var fields))
+                edits[id] = fields = new();
+            foreach (var (name, value) in edit.Changes)
+                fields[name] = value;
+            if (edit.Changes.ContainsKey("Title"))
+                fields.TryAdd("Display title", edit.Track.Song.Title);
+        }
+        Put(EditsKey, edits);
+    }
     public List<Song> Load()
     {
         using var db = Open();
@@ -97,6 +113,25 @@ internal sealed class Library
                 s.Recent = Math.Max(s.Recent, r.GetInt64(2));
             }
         });
+        foreach (var (id, f) in Get(EditsKey, new Dictionary<string, Dictionary<string, string>>()))
+        {
+            if (!items.TryGetValue(Canon(id), out var song))
+                continue;
+            song.Title = f.GetValueOrDefault("Display title", song.Title);
+            if (song.Title == "")
+                song.Title = f.GetValueOrDefault("Title", song.Original);
+            song.Original = f.GetValueOrDefault("Title", song.Original);
+            song.Artist = f.GetValueOrDefault("Artist", song.Artist);
+            if (f.ContainsKey("Artist"))
+                song.Credits = song.Artist;
+            song.Album = f.GetValueOrDefault("Album", song.Album);
+            song.AlbumArtist = f.GetValueOrDefault("Album artist", song.AlbumArtist);
+            song.Release = f.GetValueOrDefault("Release ID", song.Release);
+            song.Genre = f.GetValueOrDefault("Genre", song.Genre);
+            song.Cover = f.GetValueOrDefault("Artwork", song.Cover);
+            if (f.TryGetValue("Date", out var date))
+                song.Year = date.Length >= 4 ? date[..4] : "";
+        }
         Song.GroupExtensions(items.Values);
         return items.Values.ToList();
     }

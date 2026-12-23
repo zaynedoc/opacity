@@ -86,6 +86,44 @@ internal partial class Shell
                         Navigate(name, name == "Album" ? (en.FirstOrDefault() ?? song).AlbumKey : name == "Artists" ? (en.FirstOrDefault() ?? song).AlbumArtist : "");
                         Capture(name);
                     }
+                    if (en.Length > 0)
+                    {
+                        var rows = AlbumSongs(en[0].AlbumKey);
+                        var draft = new AlbumEdit(rows) { Selected = Array.IndexOf(rows, en[0]) };
+                        draft.Read();
+                        editing = draft;
+                        Render();
+                        Capture("Editor");
+                        Ids(draft);
+                        Capture("Ids");
+                        Dismiss();
+                        ManualSearch(draft);
+                        Capture("Manual");
+                        Dismiss();
+                        var cache = Path.Combine(Program.Root, "MusicBrainz");
+                        if (Directory.Exists(cache))
+                        {
+                            foreach (var path in Directory.EnumerateFiles(cache, "*.json"))
+                            {
+                                using var json = JsonDocument.Parse(File.ReadAllText(path));
+                                if (!json.RootElement.TryGetProperty("media", out _))
+                                    continue;
+                                var release = MusicBrainz.Parse(json.RootElement);
+                                ReleasePicker(draft, [release], release.Artist, release.Title, "");
+                                Capture("Releases");
+                                Dismiss();
+                                draft.Apply(release);
+                                if (draft.Changes().Length > 0)
+                                {
+                                    Review(draft);
+                                    Capture("Preview");
+                                    Dismiss();
+                                }
+                                break;
+                            }
+                        }
+                        editing = null;
+                    }
                     DialogChecks(Capture);
                     SettingsChecks(Capture);
                     if (width == 1920)

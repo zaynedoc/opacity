@@ -81,6 +81,7 @@ internal partial class Shell
         LoadLibrary();
         Configure();
         ConnectNavigation();
+        Closing += (_, e) => { if (!e.Cancel && !LeaveEditor()) e.Cancel = true; };
         resize.Tick += (_, _) => { resize.Stop(); Render(); };
         host.SizeChanged += (_, _) => { resize.Stop(); resize.Start(); };
         typing.Tick += (_, _) => { typing.Stop(); query = search.Text.Trim(); Navigate(query == "" ? "Home" : "Search"); };
@@ -164,6 +165,8 @@ internal partial class Shell
     }
     void Navigate(string target, string key = "")
     {
+        if (!LeaveEditor())
+            return;
         if (target != "Search" && search.Text != "")
         {
             search.Clear();
@@ -184,6 +187,12 @@ internal partial class Shell
     }
     void Go(int dir)
     {
+        if (editing != null)
+        {
+            if (LeaveEditor())
+                Render();
+            return;
+        }
         var stack = dir < 0 ? back : forward;
         if (overlay != null || !stack.TryPop(out var dest))
             return;
@@ -228,13 +237,18 @@ internal partial class Shell
     void Render()
     {
         playerFrame = null;
-        backButton.IsEnabled = back.Count > 0;
-        forwardButton.IsEnabled = forward.Count > 0;
+        backButton.IsEnabled = editing != null || back.Count > 0;
+        forwardButton.IsEnabled = editing == null && forward.Count > 0;
         homeIcon.Stroke = BrushOf(page == "Home" ? Accent : Ink);
         updates.Clear();
         host.Children.Clear();
         Background = page is "Now" or "Queue" ? new RadialGradientBrush(Color.FromRgb(30, 44, 65), Color.FromRgb(17, 18, 21)) { Center = new Point(.34, .49), GradientOrigin = new Point(.34, .49), RadiusX = .66, RadiusY = .58 } : BrushOf(Bg);
         FrameworkElement? view = null;
+        if (editing != null)
+        {
+            Place(host, Editor(editing));
+            return;
+        }
         if (page == "Now" && song != null)
             view = FullPlayer(false);
         else if (page == "Queue" && song != null)

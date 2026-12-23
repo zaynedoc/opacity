@@ -96,6 +96,53 @@ var skip = new Listen();
 skip.Sample(2);
 Check(!skip.Finish(4, false), "manual skip");
 if (args.Length == 1 && System.IO.Directory.Exists(System.IO.Path.Combine(args[0], "audio"))) Console.WriteLine(lib.Import("", false, System.IO.Path.Combine(args[0], "audio"), _ => { }));
+if (args.Length == 1 && System.IO.Directory.Exists(System.IO.Path.Combine(args[0], "audio")))
+{
+    foreach (var ext in new[] { "flac", "mp3" })
+    {
+        var src = System.IO.Path.Combine(args[0], "audio", "test." + ext);
+        if (!System.IO.File.Exists(src))
+            continue;
+        var dir = System.IO.Directory.CreateTempSubdirectory("opacity-tags-").FullName;
+        var file = System.IO.Path.Combine(dir, "demo." + ext);
+        System.IO.File.Copy(src, file);
+        var db = new Library(dir);
+        db.Import("", false, dir, _ => { });
+        var draft = new AlbumEdit(db.Load().ToArray());
+        draft.Read();
+        draft.Rows[0]["Display title"] = "Local name";
+        Tags.Save(db, draft.Changes());
+        Check(db.Load().Single().Title == "Local name" && System.IO.File.ReadAllBytes(src).SequenceEqual(System.IO.File.ReadAllBytes(file)), ext + " display only");
+        draft = new AlbumEdit(db.Load().ToArray());
+        draft.Read();
+        draft.Common["Date"] = "2017-12-13";
+        draft.Common["Album"] = "Metadata test";
+        draft.Rows[0]["Title"] = "テスト";
+        draft.Common["Release ID"] = "432056c8-a2b8-48fd-bc01-3b5556763229";
+        draft.Common["Catalog number"] = "TEST-7";
+        draft.Common["Barcode"] = "4988004145841";
+        System.IO.File.SetAttributes(file, System.IO.FileAttributes.ReadOnly);
+        bool blocked = false;
+        try
+        {
+            Tags.Save(db, draft.Changes());
+        }
+        catch (System.IO.IOException) { blocked = true; }
+        System.IO.File.SetAttributes(file, System.IO.FileAttributes.Normal);
+        Check(blocked && System.IO.File.ReadAllBytes(src).SequenceEqual(System.IO.File.ReadAllBytes(file)), ext + " read only");
+        Tags.Save(db, draft.Changes());
+        using var f = TagLib.File.Create(file);
+        Check(f.Tag.Year == 2017 && f.Tag.Title == "テスト" && db.Load().Single().Title == "Local name", ext + " year and title verified");
+    }
+}
+if (Environment.GetEnvironmentVariable("OPACITY_TEST_MB") is string cache)
+{
+    var mb = new MusicBrainz(cache);
+    var release = await mb.Lookup("432056c8-a2b8-48fd-bc01-3b5556763229", default);
+    Check(release.Tracks.Length >= 10 && release.Catalog == "TEI-74", "MusicBrainz edition and tracks");
+    var results = await mb.Search("", "", release.Barcode, default);
+    Check(results.Any(r => r.Id == release.Id), "barcode result");
+}
 sealed class TestStatus : IStatus
 {
     public DiscordRPC.RichPresence? Data;

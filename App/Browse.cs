@@ -308,7 +308,7 @@ internal partial class Shell
         var body = Cols((cover + 18).ToString(), "30", "*");
         Place(body, Scroll(side));
         Place(body, Table(items, true), 0, 2);
-        return FillBelow(Pair(T("Album", 38, 700), ActionButton("Edit metadata", () => Info("MusicBrainz editing is planned for the next build."))), body, 24);
+        return FillBelow(Pair(T("Album", 38, 700), ActionButton("Edit metadata", () => EditAlbum(items))), body, 24);
     }
     FrameworkElement SplitView(IEnumerable<(string name, int count)> entries, string selected, Action<string> choose, FrameworkElement right)
     {

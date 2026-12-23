@@ -43,7 +43,8 @@ internal partial class Shell : Window
     readonly System.Windows.Shapes.Path homeIcon = new()
     {
         Data = Geometry.Parse("M2,11.5 L12,3 Q13,2.2 14,3 L24,11.5 M5,9 V21 Q5,23 7,23 H10 V15 H16 V23 H19 Q21,23 21,21 V9"),
-        Width = 26, Height = 26,
+        Width = 26,
+        Height = 26,
         Stroke = BrushOf(Ink),
         StrokeThickness = 2,
         StrokeStartLineCap = PenLineCap.Round,
