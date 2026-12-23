@@ -1,0 +1,7 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="512" height="12" viewBox="0 0 512 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Track position">
+<rect id="Remaining" y="4" width="512" height="4" rx="2" fill="#343945"/>
+<rect id="Elapsed" y="4" width="152" height="4" rx="2" fill="#F4F5F8"/>
+<circle id="Playhead" cx="152" cy="6" r="6" fill="#F4F5F8"/>
+</g>
+</svg>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup>
+<TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+<OutputType>WinExe</OutputType>
+<UseWPF>true</UseWPF>
+<UseWindowsForms>true</UseWindowsForms>
+<Nullable>enable</Nullable>
+<ImplicitUsings>disable</ImplicitUsings>
+<AssemblyName>Opacity</AssemblyName>
+<ApplicationIcon>Assets\Mark.ico</ApplicationIcon><Product>Opacity Wrap</Product>
+<Version>0.1.0</Version>
+</PropertyGroup>
+<ItemGroup>
+<PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.7" />
+<PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="2.1.11" /><PackageReference Include="TagLibSharp" Version="2.3.0" />
+<PackageReference Include="DiscordRichPresence" Version="1.6.1.70" />
+<Resource Include="Assets\*.ttf;Assets\*.png" />
+</ItemGroup>
+</Project>
+
