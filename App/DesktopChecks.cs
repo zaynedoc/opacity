@@ -115,6 +115,32 @@ internal partial class Shell
         var album = songs.GroupBy(s => s.AlbumKey).MaxBy(g => g.Count())!;
         Navigate("Album", album.Key);
         UpdateLayout();
+        void CheckTransport()
+        {
+            Button Control(string hint) => Descendants<Button>(host).Single(b => b.ToolTip as string == hint);
+            bool muted = player.IsMuted;
+            if (!muted) Click(Control("Mute"));
+            foreach (string name in new[] { "Shuffle", "Repeat one" })
+            {
+                var off = Control(name);
+                Check(off.Opacity == Control("Mute").Opacity && off.Opacity == .4, page + " " + name + " matches muted speaker");
+                Click(off);
+                var on = Control(name);
+                Check(on.Opacity == 1 && on.Content is Border { Background: SolidColorBrush brush, OpacityMask: ImageBrush mask }
+                    && brush.Color == Colors.White && mask.ImageSource is BitmapSource source && PeakAlpha(source) == 255,
+                    page + " " + name + " active white at full opacity");
+                Click(on);
+                Check(Control(name).Opacity == .4, page + " " + name + " dims again");
+            }
+            if (!muted) Click(Control("Mute"));
+        }
+        static byte PeakAlpha(BitmapSource source)
+        {
+            var pixels = new byte[source.PixelWidth * source.PixelHeight * 4];
+            new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, source.PixelWidth * 4, 0);
+            return pixels.Where((_, i) => i % 4 == 3).Max();
+        }
+        CheckTransport();
         var list = Descendants<SongList>(host).Single();
         var scroller = Descendants<ScrollViewer>(list).First();
         scroller.ScrollToVerticalOffset(440);
@@ -138,6 +164,7 @@ internal partial class Shell
         song = original;
         Navigate("Now");
         UpdateLayout();
+        CheckTransport();
         var play = Descendants<Button>(host).First(b => b.ToolTip as string == "Play or pause");
         Check(play.ActualHeight == play.ActualWidth && play.FocusVisualStyle == FindResource("RoundFocus"),
             "circular keyboard focus for Play");

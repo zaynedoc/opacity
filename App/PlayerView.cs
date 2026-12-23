@@ -99,6 +99,43 @@ internal partial class Shell
         return m;
     }
     void Menu(params (string label, Action command)[] actions) => BuildMenu(Invoker, actions).IsOpen = true;
+    const double MutedIconOpacity = .4;
+    static readonly Dictionary<BitmapSource, ImageBrush> transportMasks = new();
+
+    // Both Shuffle exports have 78% opacity baked in. Normalize once per icon
+    // so only the toggle state controls brightness, preserving antialiased edges.
+    static ImageBrush TransportMask(BitmapSource source)
+    {
+        if (transportMasks.TryGetValue(source, out var mask)) return mask;
+        var original = source;
+        int width = source.PixelWidth, height = source.PixelHeight;
+        var pixels = new byte[width * height * 4];
+        new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, width * 4, 0);
+        int peak = 0;
+        for (int i = 3; i < pixels.Length; i += 4) peak = Math.Max(peak, (int)pixels[i]);
+        if (peak is > 0 and < 255)
+        {
+            for (int i = 3; i < pixels.Length; i += 4)
+                pixels[i] = (byte)((pixels[i] * 255 + peak / 2) / peak);
+            source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+        }
+        mask = new ImageBrush(source);
+        mask.Freeze();
+        return transportMasks[original] = mask;
+    }
+
+    static void StyleToggle(Button button, bool active)
+    {
+        if (button.Content is not Image { Source: BitmapSource source } icon) return;
+        button.Opacity = active ? 1 : MutedIconOpacity;
+        button.Content = new Border
+        {
+            Width = icon.Width, Height = icon.Height,
+            Background = active ? Brushes.White : BrushOf(Ink),
+            OpacityMask = TransportMask(source)
+        };
+    }
+
     static void ActiveIcon(Button button)
     {
         if (button.Content is Image image)
@@ -163,10 +200,8 @@ internal partial class Shell
         var prev = IconButton(big ? 29 : 2, "Previous", Previous);
         var next = IconButton(big ? 31 : 4, "Next", Next);
         var loop = IconButton(big ? 32 : 5, "Repeat one", () => { repeat = !repeat; ChangeQueue(); });
-        if (repeat)
-            ActiveIcon(loop);
-        if (shuffle)
-            ActiveIcon(mix);
+        StyleToggle(loop, repeat);
+        StyleToggle(mix, shuffle);
         var toggle = IconButton(big ? 30 : 3, "Play or pause", Toggle, big ? 80 : 44);
         var pause = toggle.Content;
         var play = Center(T("▶", big ? 35 : 24, 500, big ? Bg : Ink));
@@ -181,7 +216,7 @@ internal partial class Shell
     StackPanel Volume()
     {
         var mute = IconButton(23, "Mute", () => { player.IsMuted = !player.IsMuted; RefreshPlayer(); });
-        mute.Opacity = player.IsMuted ? .4 : 1;
+        mute.Opacity = player.IsMuted ? MutedIconOpacity : 1;
         var show = IconButton(24, "Up next", () => Navigate(page == "Queue" ? "Now" : "Queue"));
         if (page == "Queue")
             ActiveIcon(show);

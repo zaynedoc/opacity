@@ -85,6 +85,20 @@ internal partial class Shell
                         }
                         Navigate(name, name == "Album" ? (en.FirstOrDefault() ?? song).AlbumKey : name == "Artists" ? (en.FirstOrDefault() ?? song).AlbumArtist : "");
                         Capture(name);
+                        if (name == "Now" && width == 1000)
+                        {
+                            var muted = player.IsMuted;
+                            player.IsMuted = true;
+                            shuffle = true;
+                            Render();
+                            Capture("ShuffleOn");
+                            shuffle = false;
+                            repeat = true;
+                            Render();
+                            Capture("RepeatOn");
+                            repeat = false;
+                            player.IsMuted = muted;
+                        }
                         if (name == "Home" && width == 1000 && queue.Count >= 4)
                         {
                             var sample = new Mix { Name = "On repeat", Recent = DateTime.UtcNow.Ticks, Keys = queue.Select(x => x.Id).ToList() };
