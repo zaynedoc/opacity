@@ -47,17 +47,24 @@ internal partial class Shell
                         root.UpdateLayout();
                     }
                     Layout();
-                    void Capture(string name)
+                    void Capture(string name) => RenderCapture(name, 0);
+                    void RenderCapture(string name, int margin)
                     {
                         Layout();
                         double scale = width == 1280 ? 1.5 : 1;
-                        var target = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+                        var target = new RenderTargetBitmap((int)((width + 2 * margin) * scale), (int)((height + 2 * margin) * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
                         var surface = new DrawingVisual();
                         using (var ctx = surface.RenderOpen())
                         {
+                            if (margin > 0)
+                            {
+                                ctx.DrawRectangle(BrushOf("#212225"), null, new Rect(0, 0, width + 2 * margin, height + 2 * margin));
+                                ctx.PushTransform(new TranslateTransform(margin, margin));
+                            }
                             var rect = new Rect(0, 0, width, height);
                             ctx.DrawRectangle(Background, null, rect);
                             ctx.DrawRectangle(new VisualBrush(root) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = rect }, null, rect);
+                            if (margin > 0) ctx.Pop();
                         }
                         target.Render(surface);
                         var png = new PngBitmapEncoder();
@@ -85,6 +92,7 @@ internal partial class Shell
                         }
                         Navigate(name, name == "Album" ? (en.FirstOrDefault() ?? song).AlbumKey : name == "Artists" ? (en.FirstOrDefault() ?? song).AlbumArtist : "");
                         Capture(name);
+                        if (name == "Home" && width == 1000) RenderCapture("WindowBorder", 24);
                         if (name == "Now" && width == 1000)
                         {
                             var muted = player.IsMuted;

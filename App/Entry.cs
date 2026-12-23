@@ -68,8 +68,22 @@ internal partial class Shell : Window
         Place(frame, host, 1);
         var root = new Grid();
         Place(root, frame);
+        // Overlay the frame so zoom and pointer input stay independent of the outline.
+        var outline = new Border
+        {
+            BorderBrush = BrushOf("#545862"), IsHitTestVisible = false, SnapsToDevicePixels = true
+        };
+        Place(root, outline);
         Content = root;
-        StateChanged += (_, _) => root.Margin = new Thickness(WindowState == WindowState.Maximized ? 8 : 0);
+        void SetOutlineWidth(DpiScale dpi) => outline.BorderThickness = new Thickness(1 / dpi.DpiScaleX);
+        SourceInitialized += (_, _) => SetOutlineWidth(VisualTreeHelper.GetDpi(this));
+        DpiChanged += (_, e) => SetOutlineWidth(e.NewDpi);
+        StateChanged += (_, _) =>
+        {
+            bool maximized = WindowState == WindowState.Maximized;
+            root.Margin = new Thickness(maximized ? 8 : 0);
+            outline.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
+        };
         if (Environment.GetEnvironmentVariable("OPACITY_PROFILE") != null && a.Any(x => x is "--capture" or "--smoke" or "--check-player" or "--check-repeat"))
         {
             ShowInTaskbar = false;

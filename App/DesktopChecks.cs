@@ -119,15 +119,22 @@ internal partial class Shell
         Width = initialWidth;
         SetScale(initial, save: false);
         UpdateLayout();
+        var root = (Grid)Content;
+        var outline = root.Children.OfType<Border>().Single();
+        Check(!outline.IsHitTestVisible && outline.ActualWidth == root.ActualWidth && outline.ActualHeight == root.ActualHeight &&
+            Math.Abs(outline.BorderThickness.Left * VisualTreeHelper.GetDpi(this).DpiScaleX - 1) < .01,
+            "one-pixel window outline covers the frame without intercepting input");
         var maximizeIcon = ((System.Windows.Shapes.Path)maximize.Content).Data.ToString();
         Click(maximize);
         var workArea = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
         var screenCorner = header.PointFromScreen(new Point(workArea.Right - 1, workArea.Top + 1));
         var cornerHit = header.InputHitTest(screenCorner) as DependencyObject;
+        Check(!outline.IsVisible, "window outline hidden when maximized");
         Check(WindowState == WindowState.Maximized && HeaderButton("Restore") == maximize
             && ((System.Windows.Shapes.Path)maximize.Content).Data.ToString() != maximizeIcon
             && cornerHit != null && (cornerHit == close || close.IsAncestorOf(cornerHit)), "maximized corner targets Close with Restore icon");
         Click(maximize);
+        Check(outline.IsVisible, "window outline restored");
         Check(WindowState == WindowState.Normal && HeaderButton("Maximize") == maximize &&
             ((System.Windows.Shapes.Path)maximize.Content).Data.ToString() == maximizeIcon, "normal window restores Maximize icon");
 
