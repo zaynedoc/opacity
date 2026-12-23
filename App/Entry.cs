@@ -80,24 +80,20 @@ internal partial class Shell : Window
             () => Navigate("Home"));
         libraryButton = GlyphButton("Library", "M4,3 H10 L13,6 H22 Q24,6 24,8 V21 Q24,23 22,23 H4 Q2,23 2,21 V5 Q2,3 4,3 Z M8,17 H18",
             () => Navigate("Albums"));
-        settingsButton = HeaderIcon(18, "Settings", () => Navigate("Settings"));
+        settingsButton = GlyphButton("Settings",
+            "M10.8,2.2 H15.2 L15.9,4.8 18,6 20.8,5.4 23,9.2 21,11.3 V14.7 L23,16.8 20.8,20.6 18,20 15.9,21.2 15.2,23.8 " +
+            "H10.8 L10.1,21.2 8,20 5.2,20.6 3,16.8 5,14.7 V11.3 L3,9.2 5.2,5.4 8,6 10.1,4.8 Z " +
+            "M9.4,13 A3.6,3.6 0 1 1 16.6,13 A3.6,3.6 0 1 1 9.4,13 Z", () => Navigate("Settings"));
         backButton = HistoryButton(false);
         forwardButton = HistoryButton(true);
         InitHeader();
         Loaded += (_, _) => Start();
         Closed += (_, _) => player.Dispose();
     }
-    static Button HeaderIcon(int id, string label, Action action)
-    {
-        var button = IconButton(id, label, action, 46);
-        var image = (Image)button.Content;
-        image.Width = image.Height = 26;
-        StyleToggle(button, false);
-        return button;
-    }
     void InitHeader()
     {
-        var rip = HeaderIcon(16, "Rip CD", () => Info("CD ripping is planned for the next build."));
+        var rip = GlyphButton("Rip CD", "M9.2,11.4 L13,15.2 16.8,11.4 M2.5,13 A10.5,10.5 0 1 1 23.5,13 A10.5,10.5 0 1 1 2.5,13 Z",
+            () => Info("CD ripping is planned for the next build."));
         var left = H(homeButton, Gap(4), libraryButton, Gap(4), settingsButton, Gap(4), rip);
         left.Margin = new Thickness(18, 0, 18, 0);
         Place(header, left);

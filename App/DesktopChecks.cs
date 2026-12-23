@@ -102,6 +102,9 @@ internal partial class Shell
             var middle = (Grid)header.Children[1];
             var box = (Border)middle.Children[2];
             double X(FrameworkElement element) => element.TranslatePoint(new Point(), header).X;
+            Check(new[] { home, library, settings, rip, backButton, forwardButton }.All(b =>
+                b.Content is System.Windows.Shapes.Path { StrokeThickness: 2, Width: 26, Height: 26, Stretch: Stretch.None }),
+                $"uniform navigation stroke at {percent}%");
             var glyph = (FrameworkElement)close.Content;
             Point corner = glyph.TranslatePoint(new Point(glyph.ActualWidth, 0), header);
             Check(X(home) < X(library) && X(library) < X(settings) && Math.Abs(X(rip) - X(settings) - (X(settings) - X(library))) < 1.5
