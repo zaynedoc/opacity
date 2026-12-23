@@ -141,11 +141,12 @@ internal partial class Shell
             StackPanel TextPair(string upper, string lower)
             {
                 var stack = V(T(upper, 19, 500), Space(6), T(lower, 16, 400, Muted));
+                stack.ToolTip = upper + "\n" + lower;
                 stack.VerticalAlignment = VerticalAlignment.Center;
                 return stack;
             }
             Place(grid, Pad(TextPair(r.Title + "   ·   " + r.Artist, r.Variant), 0, 0, 14, 0), 0, 2);
-            Place(grid, TextPair(r.Format + "   ·   " + r.Count + " tracks", r.Date), 0, 3);
+            Place(grid, TextPair(r.Format.Replace("DVD-Video", "DVD") + "  ·  " + r.Count + " tracks", r.Date), 0, 3);
             Place(grid, Right(TextPair(r.Catalog, r.Barcode)), 0, 4);
             var button = Btn(Pad(grid, 0, 0, 16, 0), () => Mark(index), r.Title + " · " + r.Artist + " · " + r.Id, 100, surface: true);
             markers.Add((button, radio));
@@ -171,7 +172,7 @@ internal partial class Shell
             else
                 Query(album, "Loading tracks and credits…", ct => musicBrainz.Lookup(pick.Id, ct), Apply);
         }
-        Dialog("MusicBrainz releases", V(form, Space(22), Rule(), Space(18), Pair(T(results.Length + " releases", 22, 600), country),
+        Dialog("MusicBrainz releases", V(form, Space(22), Rule(), Space(18), Pair(T(results.Length == 1 ? "1 release" : results.Length + " releases", 22, 600), country),
             Space(17), list, Space(12), Rule(), Space(18),
             Pair(T("Your local display titles won’t change.", 16, 400, Muted), H(ActionButton("Cancel", Dismiss), Gap(12), ActionButton("Use release", Use, true)))), Math.Min(952, frame.ActualWidth - 50));
     }

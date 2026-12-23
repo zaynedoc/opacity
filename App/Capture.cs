@@ -113,6 +113,7 @@ internal partial class Shell
                                 Capture("Releases");
                                 Dismiss();
                                 draft.Apply(release);
+                                draft.Rows[draft.Selected]["Display title"] += " (preview)";
                                 if (draft.Changes().Length > 0)
                                 {
                                     Review(draft);
