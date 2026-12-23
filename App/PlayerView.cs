@@ -1,127 +1,271 @@
 namespace Opal;
-internal partial class Shell {
-    readonly Dictionary<string,ImageBrush> images=new();
-    Border Art(string file,double size,double radius=6){
-        var box=Box(I(16),Line,radius,size,size);
-        if(string.IsNullOrEmpty(file))return box;
-        try{
-            var key=file+(size>260?"large":"small");
-            if(!images.TryGetValue(key,out var brush)){
-                using var fs=File.OpenRead(file);
-                var bmp=new BitmapImage();bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.DecodePixelWidth=size>260?900:280;bmp.StreamSource=fs;bmp.EndInit();bmp.Freeze();
-                brush=new ImageBrush(bmp){Stretch=Stretch.UniformToFill};brush.Freeze();
-                if(images.Count>250)images.Clear();images[key]=brush;
+
+internal partial class Shell
+{
+    readonly Dictionary<string, ImageBrush> images = new();
+    Border AlbumArt(Song track, double size, double radius)
+    {
+        var fallback = Art(track.Cover, size, radius);
+        if (size < 215 || track.Missing)
+            return fallback;
+        var key = "embedded:" + track.AlbumKey;
+        try
+        {
+            if (!images.TryGetValue(key, out var brush))
+            {
+                using var file = TagLib.File.Create(track.Path);
+                var raw = file.Tag.Pictures.FirstOrDefault()?.Data.Data;
+                if (raw == null || raw.Length == 0 || raw.Length > 24 * 1024 * 1024)
+                    return fallback;
+                using var stream = new MemoryStream(raw);
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.StreamSource = stream;
+                bmp.DecodePixelWidth = 1000;
+                bmp.EndInit();
+                bmp.Freeze();
+                brush = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
+                brush.Freeze();
+                images[key] = brush;
             }
-            box.Child=null;box.Background=brush;
-        }catch{}
+            fallback.Child = null;
+            fallback.Background = brush;
+        }
+        catch (Exception) { /* Unreadable optional artwork keeps the folder cover. */ }
+        return fallback;
+    }
+    Border Art(string file, double size, double radius = 6)
+    {
+        var box = Box(I(16), Line, radius, size, size);
+        if (string.IsNullOrEmpty(file))
+            return box;
+        try
+        {
+            var key = file + (size > 260 ? "large" : "small");
+            if (!images.TryGetValue(key, out var brush))
+            {
+                using var fs = File.OpenRead(file);
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.DecodePixelWidth = size > 260 ? 900 : 280;
+                bmp.StreamSource = fs;
+                bmp.EndInit();
+                bmp.Freeze();
+                brush = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
+                brush.Freeze();
+                if (images.Count > 250)
+                    images.Clear();
+                images[key] = brush;
+            }
+            box.Child = null;
+            box.Background = brush;
+        }
+        catch { }
         return box;
     }
-    static string Clock(double seconds)=>$"{(int)seconds/60}:{(int)seconds%60:00}";
-    static FrameworkElement Scroll(UIElement content)=>new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,PanningMode=PanningMode.VerticalOnly};
-    static T Center<T>(T el) where T:FrameworkElement{el.HorizontalAlignment=HorizontalAlignment.Center;return el;}
-    static void Menu(params (string label,Action command)[] actions){
-        var m=new ContextMenu{Background=BrushOf("#20232B"),Foreground=BrushOf(Ink),FontSize=16,BorderBrush=BrushOf(Line),Padding=new Thickness(4)};
-        foreach(var (label,action) in actions){
-            var mi=new MenuItem{Header=label,Padding=new Thickness(14,9,14,9)};mi.Click+=(_,_)=>action();m.Items.Add(mi);
-        }
-        m.IsOpen=true;
+    static string Clock(double seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
+    static FrameworkElement Scroll(UIElement content) => new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly };
+    static T Center<T>(T el) where T : FrameworkElement
+    {
+        el.HorizontalAlignment = HorizontalAlignment.Center;
+        return el;
     }
-    static Button Link(string label,Action action){
-        var t=T(label,17);t.TextDecorations=TextDecorations.Underline;return Btn(t,action,label,32);
-    }
-    Grid Meter(bool volume,bool large=false){
-        var bar=new Grid{Height=large?20:14,Background=Brushes.Transparent,Cursor=Cursors.Hand};
-        if(volume)bar.Width=96;
-        double h=large||volume?4:3;
-        var fill=Box(null,Ink,2,0,h);fill.HorizontalAlignment=HorizontalAlignment.Left;
-        var dot=Box(null,Ink,9,12,12);dot.HorizontalAlignment=HorizontalAlignment.Left;
-        Place(bar,Box(null,Line,2,double.NaN,h));Place(bar,fill);
-        if(large)Place(bar,dot);
-        void Update(){
-            var val=volume?(player.IsMuted?0:player.Volume):active==null?0:Position/Math.Max(.001,duration);
-            fill.Width=bar.ActualWidth*Math.Clamp(val,0,1);
-            dot.Margin=new Thickness(Math.Max(0,fill.Width-6),0,0,0);
+    static void Menu(params (string label, Action command)[] actions)
+    {
+        var m = new ContextMenu { Background = BrushOf("#20232B"), Foreground = BrushOf(Ink), FontSize = 16, BorderBrush = BrushOf(Line), Padding = new Thickness(4) };
+        foreach (var (label, action) in actions)
+        {
+            var mi = new MenuItem { Header = label, Padding = new Thickness(14, 9, 14, 9) };
+            mi.Click += (_, _) => action();
+            m.Items.Add(mi);
         }
-        void Move(MouseEventArgs e){
-            double v=Math.Clamp(e.GetPosition(bar).X/Math.Max(1,bar.ActualWidth),0,1);
-            if(volume){player.IsMuted=false;player.Volume=v;}else Seek(v);
+        m.IsOpen = true;
+    }
+    static Button Link(string label, Action action)
+    {
+        var t = T(label, 17);
+        t.TextDecorations = TextDecorations.Underline;
+        return Btn(t, action, label, 32);
+    }
+    Grid Meter(bool volume, bool large = false)
+    {
+        var bar = new Grid { Height = large ? 20 : 14, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        if (volume)
+            bar.Width = 96;
+        double h = large || volume ? 4 : 3;
+        var fill = Box(null, Ink, 2, 0, h);
+        fill.HorizontalAlignment = HorizontalAlignment.Left;
+        var dot = Box(null, Ink, 9, 12, 12);
+        dot.HorizontalAlignment = HorizontalAlignment.Left;
+        Place(bar, Box(null, Line, 2, double.NaN, h));
+        Place(bar, fill);
+        if (large)
+            Place(bar, dot);
+        void Update()
+        {
+            var val = volume ? (player.IsMuted ? 0 : player.Volume) : active == null ? 0 : Position / Math.Max(.001, duration);
+            fill.Width = bar.ActualWidth * Math.Clamp(val, 0, 1);
+            dot.Margin = new Thickness(Math.Max(0, fill.Width - 6), 0, 0, 0);
+        }
+        void Move(MouseEventArgs e)
+        {
+            double v = Math.Clamp(e.GetPosition(bar).X / Math.Max(1, bar.ActualWidth), 0, 1);
+            if (volume)
+            {
+                player.IsMuted = false;
+                player.Volume = v;
+            }
+            else
+                Seek(v);
             Update();
         }
-        bar.MouseLeftButtonDown+=(_,e)=>{bar.CaptureMouse();Move(e);};
-        bar.MouseMove+=(_,e)=>{if(bar.IsMouseCaptured)Move(e);};
-        bar.MouseLeftButtonUp+=(_,_)=>{bar.ReleaseMouseCapture();if(volume)db.Put("volume",player.Volume);};
-        bar.SizeChanged+=(_,_)=>Update();updates.Add(Update);return bar;
+        bar.MouseLeftButtonDown += (_, e) => { bar.CaptureMouse(); Move(e); };
+        bar.MouseMove += (_, e) => { if (bar.IsMouseCaptured) Move(e); };
+        bar.MouseLeftButtonUp += (_, _) => { bar.ReleaseMouseCapture(); if (volume) db.Put("volume", player.Volume); };
+        bar.SizeChanged += (_, _) => Update();
+        updates.Add(Update);
+        return bar;
     }
-    StackPanel Transport(bool big){
-        var mix=IconButton(big?28:1,"Shuffle",Shuffle);
-        var prev=IconButton(big?29:2,"Previous",Previous);
-        var next=IconButton(big?31:4,"Next",Next);
-        var loop=IconButton(big?32:5,"Repeat one",()=>{repeat=!repeat;ChangeQueue();});
-        if(repeat)loop.Background=BrushOf(Selected);if(shuffle)mix.Background=BrushOf(Selected);
-        var toggle=IconButton(big?30:3,"Play or pause",Toggle,big?80:44);
-        var pause=toggle.Content;
-        var play=Center(T("▶",big?35:24,500,big?Bg:Ink));play.FontFamily=new FontFamily("Segoe UI Symbol");
-        UIElement off=big?Box(play,Ink,40,80,80):play;
-        void Update()=>toggle.Content=Playing?pause:off;
-        updates.Add(Update);Update();int d=big?29:11;
-        return Center(H(mix,Gap(d),prev,Gap(d),toggle,Gap(d),next,Gap(d),loop));
+    StackPanel Transport(bool big)
+    {
+        var mix = IconButton(big ? 28 : 1, "Shuffle", Shuffle);
+        var prev = IconButton(big ? 29 : 2, "Previous", Previous);
+        var next = IconButton(big ? 31 : 4, "Next", Next);
+        var loop = IconButton(big ? 32 : 5, "Repeat one", () => { repeat = !repeat; ChangeQueue(); });
+        if (repeat)
+            loop.Background = BrushOf(Selected);
+        if (shuffle)
+            mix.Background = BrushOf(Selected);
+        var toggle = IconButton(big ? 30 : 3, "Play or pause", Toggle, big ? 80 : 44);
+        var pause = toggle.Content;
+        var play = Center(T("▶", big ? 35 : 24, 500, big ? Bg : Ink));
+        play.FontFamily = new FontFamily("Segoe UI Symbol");
+        UIElement off = big ? Box(play, Ink, 40, 80, 80) : play;
+        void Update() => toggle.Content = Playing ? pause : off;
+        updates.Add(Update);
+        Update();
+        int d = big ? (BodyWidth < 1050 ? 16 : 29) : 11;
+        return Center(H(mix, Gap(d), prev, Gap(d), toggle, Gap(d), next, Gap(d), loop));
     }
-    StackPanel Volume(){
-        var mute=IconButton(23,"Mute",()=>{player.IsMuted=!player.IsMuted;Render();});mute.Opacity=player.IsMuted?.4:1;
-        var show=IconButton(24,"Up next",()=>Navigate(page=="Queue"?"Now":"Queue"));
-        if(page=="Queue")show.Background=BrushOf(Selected);
-        return H(IconButton(22,"Playback options",()=>Menu(("Open music folder…",()=>Navigate("Settings")),("Clear upcoming tracks",()=>{queue.Clear();ChangeQueue();}),("Reset volume to 35%",()=>{player.Volume=.35;player.IsMuted=false;}))),mute,Meter(true),Gap(14),show);
+    StackPanel Volume()
+    {
+        var mute = IconButton(23, "Mute", () => { player.IsMuted = !player.IsMuted; Render(); });
+        mute.Opacity = player.IsMuted ? .4 : 1;
+        var show = IconButton(24, "Up next", () => Navigate(page == "Queue" ? "Now" : "Queue"));
+        if (page == "Queue")
+            show.Background = BrushOf(Selected);
+        return H(IconButton(22, "Playback options", () => Menu(("Add music folder…", ChooseMusic), ("Return home", () => Navigate("Home")), ("Clear upcoming tracks", () => { queue.Clear(); ChangeQueue(); }), ("Reset volume to 35%", () => { player.Volume = .35; db.Put("volume", .35); player.IsMuted = false; Render(); }))), mute, Meter(true), Gap(14), show);
     }
-    FrameworkElement Mini(){
-        var wrapper=Rows("92","4");wrapper.Background=new ImageBrush(Resource("i6")){Stretch=Stretch.UniformToFill};
-        var g=Cols("*","a","*");var name=Cols("85","*");Place(name,Art(song?.Cover??"",68,1));
-        var meta=V(T(song?.Title??"Open your music library",20,500),Space(4),T(song?.Artist??"Choose a folder or import from WMPL",17,400,Muted));
-        meta.VerticalAlignment=VerticalAlignment.Center;Place(name,meta,0,1);
-        var left=Btn(name,()=>Navigate(song==null?"Settings":"Now"),"Now playing");left.Padding=new Thickness(4,0,14,0);
-        Place(g,left);Place(g,Transport(false),0,1);var vol=Volume();vol.HorizontalAlignment=HorizontalAlignment.Right;vol.Margin=new Thickness(0,0,18,0);Place(g,vol,0,2);
-        Place(wrapper,g);Place(wrapper,Meter(false),1);return wrapper;
+    FrameworkElement Mini()
+    {
+        var wrapper = Rows("92", "4");
+        wrapper.Background = new ImageBrush(Resource("i6")) { Stretch = Stretch.UniformToFill };
+        var g = Cols("*", "a", "*");
+        var name = Cols("85", "*");
+        Place(name, Art(song?.Cover ?? "", 68, 1));
+        var meta = V(T(song?.Title ?? "Open your music library", 20, 500), Space(4), T(song?.Artist ?? "Choose a folder or import from WMPL", 17, 400, Muted));
+        meta.VerticalAlignment = VerticalAlignment.Center;
+        Place(name, meta, 0, 1);
+        var left = Btn(name, () => Navigate(song == null ? "Settings" : "Now"), "Now playing");
+        left.Padding = new Thickness(4, 0, 14, 0);
+        Place(g, left);
+        Place(g, Transport(false), 0, 1);
+        var vol = Volume();
+        vol.HorizontalAlignment = HorizontalAlignment.Right;
+        vol.Margin = new Thickness(0, 0, 18, 0);
+        Place(g, vol, 0, 2);
+        Place(wrapper, g);
+        var meter = Meter(false);
+        meter.Margin = new Thickness(0, -5, 0, -5);
+        Place(wrapper, meter, 1);
+        return wrapper;
     }
-    FrameworkElement FullPlayer(bool showQueue){
-        double w=Math.Max(860,host.ActualWidth),h=Math.Max(460,host.ActualHeight);
-        double side=showQueue?Math.Min(488,Math.Min(w*.38,h-336)):Math.Min(652,Math.Min(h-40,w*.47));
-        side=Math.Max(174,side);
-        var panel=Cols(showQueue?Math.Max(side,365).ToString("0"):"1.09*","*");
-        var pos=T("0:00",17,400,Muted);var end=T(Clock(song!.Seconds),17,400,Muted);
-        updates.Add(()=>{pos.Text=Clock(active==null?0:Position);end.Text=Clock(active==null?song.Seconds:duration);});
-        var times=Cols("a","*","a");Place(times,pos);Place(times,end,0,2);
-        var album=Center(T(song.Artist+"  ·  "+song.Album,showQueue?20:26,400,Muted));
-        var title=T(song.Title,showQueue?36:50,700);title.TextAlignment=TextAlignment.Center;
-        var details=V(title,Space(7),Btn(album,()=>Navigate("Album",song.AlbumKey)),Space(showQueue?14:36),Meter(false,true),Space(4),times,Space(showQueue?14:23),Transport(true),Space(showQueue?12:40),Center(Volume()));
-        var cover=Btn(Art(song.Cover,side,9),()=>Navigate(showQueue?"Now":"Album",song.AlbumKey));
-        details.VerticalAlignment=VerticalAlignment.Center;
-        if(!showQueue){
-            Place(panel,Center(cover));Place(panel,Pad(details,50,0,32,0),0,1);
-        }else{
-            var left=V(Center(cover),Space(23),details);left.VerticalAlignment=VerticalAlignment.Center;Place(panel,Scroll(left));
-            var list=V();var top=Cols("*","a");Place(top,T("Up next",32,700));
-            Place(top,Link("Clear queue",()=>{queue.Clear();ChangeQueue();}),0,1);
-            int limit=0;
-            void More(){
-                int last=Math.Min(queue.Count,limit+45);
-                for(;limit<last;limit++){
-                    int i=limit;var s=queue[i];var row=Cols("39","77","*","74","42");Place(row,I(36));Place(row,Art(s.Cover,60),0,1);
-                    var labels=V(T(s.Title,20,500),Space(4),T(s.Artist,17,400,Muted));labels.VerticalAlignment=VerticalAlignment.Center;
-                    Place(row,Btn(labels,()=>Play(queue.ToList(),i)),0,2);Place(row,T(Clock(s.Seconds),17,400,Muted),0,3);
-                    Place(row,IconButton(37,"Queue options",()=>Menu(("Move up",()=>Move(i,Math.Max(0,i-1))),("Play next",()=>Move(i,0)),("Remove",()=>{queue.RemoveAt(i);ChangeQueue();}))),0,4);
-                    row.Height=88;Drag(row,i,Move);list.Children.Add(row);
+    FrameworkElement FullPlayer(bool showQueue)
+    {
+        double w = Math.Max(860, host.ActualWidth), h = Math.Max(460, host.ActualHeight);
+        double side = showQueue ? Math.Min(488, Math.Min(w * .38, h - 336)) : Math.Min(652, Math.Min(h - 40, w * .47));
+        side = Math.Max(174, side);
+        var panel = Cols(showQueue ? Math.Max(side, 365).ToString("0") : "1.09*", "*");
+        panel.Margin = showQueue && h > 850 ? new Thickness(0, 6, 0, 38) : new Thickness(0);
+        var pos = T("0:00", 17, 400, Muted);
+        var end = T(Clock(song!.Seconds), 17, 400, Muted);
+        updates.Add(() => { pos.Text = Clock(active == null ? 0 : Position); end.Text = Clock(active == null ? song.Seconds : duration); });
+        var times = Cols("a", "*", "a");
+        Place(times, pos);
+        Place(times, end, 0, 2);
+        var album = Center(T(song.Artist + "  ·  " + song.Album, showQueue ? 20 : 26, 400, Muted));
+        var title = T(song.Title, showQueue ? 36 : 50, 700);
+        title.TextAlignment = TextAlignment.Center;
+        var details = V(title, Space(7), Btn(album, () => Navigate("Album", song.AlbumKey)), Space(showQueue ? 14 : 36), Meter(false, true), Space(4), times, Space(showQueue ? 14 : 23), Transport(true), Space(showQueue ? 12 : 40), Center(Volume()));
+        var cover = Btn(AlbumArt(song, side, 9), () => Navigate(showQueue ? "Now" : "Album", song.AlbumKey));
+        details.VerticalAlignment = VerticalAlignment.Center;
+        if (!showQueue)
+        {
+            Place(panel, Center(cover));
+            Place(panel, Pad(details, 50, 0, 32, 0), 0, 1);
+        }
+        else
+        {
+            var left = V(Center(cover), Space(h > 850 ? 33 : 23), details);
+            left.VerticalAlignment = VerticalAlignment.Center;
+            Place(panel, Scroll(left));
+            var list = V();
+            var top = Cols("*", "a");
+            Place(top, T("Up next", 32, 700));
+            Place(top, Link("Clear queue", () => { queue.Clear(); ChangeQueue(); }), 0, 1);
+            int limit = 0;
+            void More()
+            {
+                int last = Math.Min(queue.Count, limit + 45);
+                for (; limit < last; limit++)
+                {
+                    int i = limit;
+                    var s = queue[i];
+                    var row = Cols("39", "77", "*", "74", "42");
+                    Place(row, I(36));
+                    Place(row, Art(s.Cover, 60), 0, 1);
+                    var labels = V(T(s.Title, w < 1100 ? 17 : 20, 500), Space(4), T(s.Artist, 17, 400, Muted));
+                    labels.VerticalAlignment = VerticalAlignment.Center;
+                    Place(row, Btn(Pad(labels, 0, 0, 14, 0), () => Play(queue.ToList(), i)), 0, 2);
+                    Place(row, T(Clock(s.Seconds), 17, 400, Muted), 0, 3);
+                    Place(row, IconButton(37, "Queue options", () => Menu(("Move up", () => Move(i, Math.Max(0, i - 1))), ("Play next", () => Move(i, 0)), ("Remove", () => { queue.RemoveAt(i); ChangeQueue(); }))), 0, 4);
+                    row.Height = 88;
+                    Drag(row, i, Move);
+                    list.Children.Add(row);
                 }
-                if(last<queue.Count){var next=ActionButton("Show more",()=>{list.Children.RemoveAt(list.Children.Count-1);More();});list.Children.Add(next);}
+                if (last < queue.Count)
+                {
+                    var next = ActionButton("Show more", () => { list.Children.RemoveAt(list.Children.Count - 1); More(); });
+                    list.Children.Add(next);
+                }
             }
-            void Move(int i,int j){var s=queue[i];queue.RemoveAt(i);queue.Insert(j,s);ChangeQueue();}
-            More();if(queue.Count==0)list.Children.Add(T("The queue is empty.",18,400,Muted));
-            var body=Rows("58","*");Place(body,top);Place(body,Scroll(list),1);
-            Place(panel,Pad(Card(body,33),Math.Min(72,w*.045),0,0,0),0,1);
+            void Move(int i, int j)
+            {
+                if (i >= queue.Count || j >= queue.Count)
+                    return;
+                var s = queue[i];
+                queue.RemoveAt(i);
+                queue.Insert(j, s);
+                ChangeQueue();
+            }
+            More();
+            if (queue.Count == 0)
+                list.Children.Add(T("The queue is empty.", 18, 400, Muted));
+            var body = Rows("58", "*");
+            Place(body, top);
+            Place(body, Scroll(list), 1);
+            Place(panel, Pad(Card(body, 33), Math.Min(72, w * .045), 0, 0, 0), 0, 1);
         }
         return panel;
     }
-    static void Drag(FrameworkElement el,int index,Action<int,int> move){
-        Point start=default;el.AllowDrop=true;el.PreviewMouseLeftButtonDown+=(_,e)=>start=e.GetPosition(el);
-        el.MouseMove+=(_,e)=>{if(e.LeftButton==MouseButtonState.Pressed&&Math.Abs(e.GetPosition(el).Y-start.Y)>7)DragDrop.DoDragDrop(el,new DataObject("OpacityIndex",index),DragDropEffects.Move);};
-        el.Drop+=(_,e)=>{if(e.Data.GetData("OpacityIndex") is int from&&from!=index)move(from,index);};
+    static void Drag(FrameworkElement el, int index, Action<int, int> move)
+    {
+        Point start = default;
+        el.AllowDrop = true;
+        el.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(el);
+        el.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed && Math.Abs(e.GetPosition(el).Y - start.Y) > 7) DragDrop.DoDragDrop(el, new DataObject("OpacityIndex", index), DragDropEffects.Move); };
+        el.Drop += (_, e) => { if (e.Data.GetData("OpacityIndex") is int from && from != index && from >= 0) move(from, index); };
     }
 }

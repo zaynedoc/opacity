@@ -3,202 +3,419 @@ using Windows.Media.Core;
 using System.Diagnostics;
 
 namespace Opal;
-internal sealed class Listen {
-    readonly List<(double start,double end)> parts=new();
+
+internal sealed class Listen
+{
+    readonly List<(double start, double end)> parts = new();
     double from, position;
     bool ended;
-    public string Token=Guid.NewGuid().ToString();
-    public void Seek(double seconds){
-        if(position>from)parts.Add((from,position));
-        position=from=seconds;
+    public string Token = Guid.NewGuid().ToString();
+    public void Seek(double seconds)
+    {
+        if (position > from)
+            parts.Add((from, position));
+        position = from = seconds;
     }
-    public void Sample(double p){
-        if(p<position-.3||p>position+2)Seek(p);
-        else position=Math.Max(position,p);
+    public void Sample(double p)
+    {
+        if (p < position - .3 || p > position + 2)
+            Seek(p);
+        else
+            position = Math.Max(position, p);
     }
-    public bool Finish(double duration,bool natural){
-        if(ended||!natural||duration<=0)return false;
-        ended=true;
-        if(duration-position<1.1&&position>from)position=duration;
+    public bool Finish(double duration, bool natural)
+    {
+        if (ended || !natural || duration <= 0)
+            return false;
+        ended = true;
+        if (duration - position < 1.1 && position > from)
+            position = duration;
         Seek(duration);
-        double played=0,edge=0;
-        foreach(var (start,end) in parts.OrderBy(x=>x.start)){
-            played+=Math.Max(0,Math.Min(duration,end)-Math.Max(start,edge));
-            edge=Math.Max(edge,end);
+        double played = 0, edge = 0;
+        foreach (var (start, end) in parts.OrderBy(x => x.start))
+        {
+            played += Math.Max(0, Math.Min(duration, end) - Math.Max(start, edge));
+            edge = Math.Max(edge, end);
         }
-        return played>=duration*.5;
+        return played >= duration * .5;
     }
 }
-internal partial class Shell {
-    readonly Library db=new(Program.Root);
-    readonly DispatcherTimer tick=new(){Interval=TimeSpan.FromMilliseconds(180)};
-    List<Song> songs=new();
-    List<Song> queue=new(),past=new(),unshuffled=new();
+internal partial class Shell
+{
+    readonly Library db = new(Program.Root);
+    readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromMilliseconds(180) };
+    List<Song> songs = new();
+    List<Song> queue = new(), past = new(), unshuffled = new();
     Song? song;
-    bool repeat,shuffle,closing;
+    bool repeat, shuffle, closing;
     MediaPlaybackList? chain;
     MediaPlaybackItem? active;
-    Listen listen=new();
+    Listen listen = new();
     double duration;
-    string page="Home",detail="",query="";
-    readonly Stack<(string page,string detail)> back=new(),forward=new();
-    readonly List<Action> updates=new();
-    readonly DispatcherTimer resize=new(){Interval=TimeSpan.FromMilliseconds(160)};
-    readonly DispatcherTimer typing=new(){Interval=TimeSpan.FromMilliseconds(220)};
-    double Position=>player.PlaybackSession.Position.TotalSeconds;
-    bool Playing=>player.PlaybackSession.PlaybackState==MediaPlaybackState.Playing;
+    string page = "Home", detail = "", query = "";
+    readonly Stack<(string page, string detail)> back = new(), forward = new();
+    readonly List<Action> updates = new();
+    readonly DispatcherTimer resize = new() { Interval = TimeSpan.FromMilliseconds(160) };
+    readonly DispatcherTimer typing = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    double Position => player.PlaybackSession.Position.TotalSeconds;
+    bool Playing => player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
     partial void LibraryView(ref FrameworkElement? view);
     partial void PlaylistView(ref FrameworkElement? view);
     partial void SettingsView(ref FrameworkElement? view);
     partial void Configure();
     partial void ReloadLists();
     partial void Share();
-    partial void Extras();
+
     partial void Verify();
     partial void EditLayout();
-    void LayoutMenu()=>EditLayout();
-    void Start(){
-        if(args.Contains("--smoke")){Dispatcher.InvokeAsync(Close,DispatcherPriority.ApplicationIdle);return;}
-        player.Volume=Math.Clamp(db.Get("volume",.36),0,1);
-        rankingOrder=db.Get("ranks",rankingOrder);
+    void LayoutMenu() => EditLayout();
+    void Start()
+    {
+        if (args.Contains("--smoke"))
+        {
+            Dispatcher.InvokeAsync(Close, DispatcherPriority.ApplicationIdle);
+            return;
+        }
+        player.Volume = Math.Clamp(db.Get("volume", .36), 0, 1);
+        rankingOrder = db.Get("ranks", rankingOrder);
         LoadLibrary();
         Configure();
-        resize.Tick+=(_,_)=>{resize.Stop();Render();};
-        host.SizeChanged+=(_,_)=>{resize.Stop();resize.Start();};
-        typing.Tick+=(_,_)=>{typing.Stop();query=search.Text.Trim();Navigate(query==""?"Home":"Search");};
-        tick.Tick+=(_,_)=>{
-            if(active!=null){
-                double len=player.PlaybackSession.NaturalDuration.TotalSeconds;
-                if(len>0)duration=len;
-                if(Playing)listen.Sample(Position);
+        resize.Tick += (_, _) => { resize.Stop(); Render(); };
+        host.SizeChanged += (_, _) => { resize.Stop(); resize.Start(); };
+        typing.Tick += (_, _) => { typing.Stop(); query = search.Text.Trim(); Navigate(query == "" ? "Home" : "Search"); };
+        tick.Tick += (_, _) =>
+        {
+            if (active != null)
+            {
+                double len = player.PlaybackSession.NaturalDuration.TotalSeconds;
+                if (len > 0)
+                    duration = len;
+                if (Playing)
+                    listen.Sample(Position);
             }
-            foreach(var a in updates.ToArray())a();
+            foreach (var a in updates.ToArray())
+                a();
             Share();
         };
-        player.MediaFailed+=(_,e)=>Dispatch(()=>{if(active!=null)Error(e.ErrorMessage);});
-        player.MediaEnded+=(_,_)=>{var item=active;Dispatch(()=>{if(active!=null&&active==item&&queue.Count==0)End();});};
-        PreviewKeyDown+=(_,e)=>{
-            if(overlay!=null){if(e.Key==Key.Escape){Dismiss();e.Handled=true;}return;}
-            if(e.OriginalSource is TextBox)return;
-            if(e.Key==Key.Space||e.Key==Key.MediaPlayPause){Toggle();e.Handled=true;}
-            else if(e.Key==Key.MediaNextTrack)Next();
-            else if(e.Key==Key.MediaPreviousTrack)Previous();
-            else if(e.Key==Key.Escape)Go(-1);
-            else if(e.Key==Key.Home)Navigate("Home");
-            else if(e.Key==Key.F&&Keyboard.Modifiers==ModifierKeys.Control){search.Focus();search.SelectAll();}
+        player.MediaFailed += (_, e) => Dispatch(() => { if (active != null) Error(e.ErrorMessage); });
+        player.MediaEnded += (_, _) => { var item = active; Dispatch(() => { if (active != null && active == item && queue.Count == 0) End(); }); };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (overlay != null)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    Dismiss();
+                    e.Handled = true;
+                }
+                return;
+            }
+            if (e.OriginalSource is TextBox)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    search.Clear();
+                    Keyboard.Focus(this);
+                    e.Handled = true;
+                }
+                return;
+            }
+            if (e.Key == Key.Space || e.Key == Key.MediaPlayPause)
+            {
+                Toggle();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.MediaNextTrack)
+                Next();
+            else if (e.Key == Key.MediaPreviousTrack)
+                Previous();
+            else if (e.Key == Key.Escape)
+                Go(-1);
+            else if (e.Key == Key.Home)
+                Navigate("Home");
+            else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                search.Focus();
+                search.SelectAll();
+            }
         };
-        Closed+=(_,_)=>{closing=true;tick.Stop();resize.Stop();typing.Stop();};
-        tick.Start();Render();Verify();
+        Closed += (_, _) => { closing = true; tick.Stop(); resize.Stop(); typing.Stop(); };
+        tick.Start();
+        Render();
+        Verify();
     }
-    void LoadLibrary(){
-        songs=db.Load();
-        song=songs.FirstOrDefault(x=>x.Id==(song?.Id??savedTrack))??songs.Where(x=>!x.Missing).MaxBy(x=>x.Recent);
+    void LoadLibrary()
+    {
+        songs = db.Load();
+        song = songs.FirstOrDefault(x => x.Id == song?.Id) ?? (active != null ? song : songs.Where(x => !x.Missing).MaxBy(x => x.Recent));
         ReloadLists();
     }
-    string savedTrack="";
-    void Dispatch(Action action){if(!closing)Dispatcher.BeginInvoke(new Action(()=>{if(!closing)action();}));}
-    void Navigate(string target,string key=""){
-        if(target!="Search"&&search.Text!=""){search.Clear();typing.Stop();query="";}
-        if(target=="Search")key=query;
-        if(page!=target||detail!=key){if(page!=target||target!="Search")back.Push((page,detail));forward.Clear();}
-        page=target;detail=key;Render();
+
+    void Dispatch(Action action)
+    {
+        if (!closing)
+            Dispatcher.BeginInvoke(new Action(() => { if (!closing) action(); }));
     }
-    void Go(int dir){
-        var stack=dir<0?back:forward;
-        if(!stack.TryPop(out var dest)){if(dir<0)Navigate("Home");return;}
-        (dir<0?forward:back).Push((page,detail));(page,detail)=dest;query=page=="Search"?detail:"";search.Text=query;typing.Stop();Render();
-    }
-    void SearchChanged(){typing.Stop();typing.Start();}
-    void Render(){
-        updates.Clear();host.Children.Clear();
-        Background=page is "Now" or "Queue"?new RadialGradientBrush(Color.FromRgb(30,44,65),Color.FromRgb(17,18,21)){Center=new Point(.34,.49),GradientOrigin=new Point(.34,.49),RadiusX=.66,RadiusY=.58}:BrushOf(Bg);
-        FrameworkElement? view=null;
-        if(page=="Now"&&song!=null)view=FullPlayer(false);
-        else if(page=="Queue"&&song!=null)view=FullPlayer(true);
-        else{
-            LibraryView(ref view); PlaylistView(ref view);SettingsView(ref view);
-            view??=Scroll(V(songs.Take(40).Select(x=>Btn(T(x.Title),()=>Play(new[]{x}),x.Title,48)).ToArray()));
-            var frame=Rows("96","*");
-            Place(frame,Mini());Place(frame,view,1);view.Margin=new Thickness(0,34,0,0);view=frame;
+    void Navigate(string target, string key = "")
+    {
+        if (target != "Search" && search.Text != "")
+        {
+            search.Clear();
+            typing.Stop();
+            query = "";
         }
-        Place(host,view);
-    }
-    void Play(IEnumerable<Song> source,int index=0){
-        var items=source.ToList();if(index<0||index>=items.Count)return;
-        if(!File.Exists(items[index].Path)){Info("This track is unavailable. Reconnect the drive or refresh the library.");return;}
-        past=items.Take(index).ToList();queue=items.Skip(index+1).Where(x=>!x.Missing).ToList();
-        if(shuffle)ShuffleQueue();
-        Open(items[index]);
-    }
-    void Open(Song next){
-        song=next;listen=new();duration=song.Seconds;
-        active=null;chain=null;player.Pause();player.Source=null;
-        if(!File.Exists(song.Path)){Error("File unavailable");return;}
-        try{
-            var list=new MediaPlaybackList();
-            active=Item(song);list.Items.Add(active);chain=list;
-            PrepareNext();
-            list.CurrentItemChanged+=(_,args)=>{
-                var reason=args.Reason;var old=args.OldItem;
-                Dispatch(()=>{
-                    if(list!=chain||old==null||old!=active)return;
-                    if(reason==MediaPlaybackItemChangedReason.EndOfStream)End();
-                    else if(reason==MediaPlaybackItemChangedReason.Error)Error("Unable to decode audio.");
-                });
-            };
-            player.Source=list;player.Play();Render();
-        }catch(Exception ex){Error(ex.Message);}
-    }
-    static MediaPlaybackItem Item(Song s)=>new(MediaSource.CreateFromUri(new Uri(s.Path)));
-    void PrepareNext(){
-        if(chain==null||active==null||song==null)return;
-        var list=chain.Items;
-        int i=list.IndexOf(active);if(i<0)return;
-        while(list.Count>i+1)list.RemoveAt(list.Count-1);
-        if(repeat||queue.Count>0)list.Add(Item(repeat?song:queue[0]));
-    }
-    void End(){
-        if(song==null||active==null||chain==null)return;
-        if(listen.Finish(duration,true)){
-            var utc=DateTime.UtcNow.Ticks;
-            if(db.Complete(song.Id,listen.Token,utc)){
-                var match=songs.FirstOrDefault(x=>x.Id==song.Id)??song;match.Local++;match.Recent=utc;
-            }
+        if (target == "Search")
+            key = query;
+        if (page != target || detail != key)
+        {
+            if (page != target || target != "Search")
+                back.Push((page, detail));
+            forward.Clear();
         }
-        active=null;
-        if(repeat||queue.Count>0){
-            if(!repeat){past.Add(song);song=queue[0];queue.RemoveAt(0);}
-            duration=song.Seconds;listen=new();active=chain.CurrentItem;
-            if(active==null){Open(song);return;}
-            PrepareNext();
-        }else{chain=null;player.Source=null;}
+        page = target;
+        detail = key;
         Render();
     }
-    void Error(string text){active=null;chain=null;player.Source=null;Render();Info("Could not play this file. "+text);}
-    void Toggle(){
-        if(active==null){if(song!=null)Open(song);else Navigate("Settings");}
-        else if(Playing)player.Pause();else player.Play();
+    void Go(int dir)
+    {
+        var stack = dir < 0 ? back : forward;
+        if (!stack.TryPop(out var dest))
+        {
+            if (dir < 0)
+                Navigate("Home");
+            return;
+        }
+        (dir < 0 ? forward : back).Push((page, detail));
+        (page, detail) = dest;
+        query = page == "Search" ? detail : "";
+        search.Text = query;
+        typing.Stop();
+        Render();
     }
-    void Next(){
-        if(queue.Count==0){active=null;chain=null;player.Source=null;Render();return;}
-        if(song!=null)past.Add(song);var s=queue[0];queue.RemoveAt(0);Open(s);
+    void SearchChanged()
+    {
+        typing.Stop();
+        typing.Start();
     }
-    void Previous(){
-        if(active!=null&&Position>3){Seek(0);return;}
-        if(past.Count==0){if(song!=null)Open(song);return;}
-        if(song!=null)queue.Insert(0,song);var s=past[^1];past.RemoveAt(past.Count-1);Open(s);
+    void Render()
+    {
+        updates.Clear();
+        host.Children.Clear();
+        Background = page is "Now" or "Queue" ? new RadialGradientBrush(Color.FromRgb(30, 44, 65), Color.FromRgb(17, 18, 21)) { Center = new Point(.34, .49), GradientOrigin = new Point(.34, .49), RadiusX = .66, RadiusY = .58 } : BrushOf(Bg);
+        FrameworkElement? view = null;
+        if (page == "Now" && song != null)
+            view = FullPlayer(false);
+        else if (page == "Queue" && song != null)
+            view = FullPlayer(true);
+        else
+        {
+            LibraryView(ref view);
+            PlaylistView(ref view);
+            SettingsView(ref view);
+            view ??= Home();
+            var frame = Rows("96", "*");
+            Place(frame, Mini());
+            Place(frame, view, 1);
+            view.Margin = new Thickness(0, 34, 0, 0);
+            view = frame;
+        }
+        Place(host, view);
     }
-    void Seek(double ratio){
-        if(active==null||duration<=0)return;
-        double pos=duration*Math.Clamp(ratio,0,1);
-        if(Playing)listen.Sample(Position);listen.Seek(pos);
-        player.PlaybackSession.Position=TimeSpan.FromSeconds(pos);
+    void Play(IEnumerable<Song> source, int index = 0)
+    {
+        var items = source.ToList();
+        if (index < 0 || index >= items.Count)
+            return;
+        if (!File.Exists(items[index].Path))
+        {
+            Info("This track is unavailable. Reconnect the drive or refresh the library.");
+            return;
+        }
+        past = items.Take(index).ToList();
+        queue = items.Skip(index + 1).Where(x => !x.Missing).ToList();
+        if (shuffle)
+            ShuffleQueue();
+        Open(items[index]);
     }
-    void ShuffleQueue(){unshuffled=queue.ToList();queue=queue.OrderBy(_=>Random.Shared.Next()).ToList();}
-    void ChangeQueue(){PrepareNext();Render();}
-    void Shuffle(){
-        shuffle=!shuffle;
-        if(shuffle)ShuffleQueue();else queue=queue.OrderBy(x=>unshuffled.IndexOf(x)).ToList();
+    void Open(Song next)
+    {
+        song = next;
+        listen = new();
+        duration = song.Seconds;
+        active = null;
+        chain = null;
+        player.Pause();
+        player.Source = null;
+        if (!File.Exists(song.Path))
+        {
+            Error("File unavailable");
+            return;
+        }
+        try
+        {
+            var list = new MediaPlaybackList();
+            active = Item(song);
+            list.Items.Add(active);
+            chain = list;
+            PrepareNext();
+            list.CurrentItemChanged += (_, args) =>
+            {
+                var reason = args.Reason;
+                var old = args.OldItem;
+                Dispatch(() =>
+                {
+                    if (list != chain || old == null || old != active)
+                        return;
+                    if (reason == MediaPlaybackItemChangedReason.EndOfStream)
+                        End();
+                    else if (reason == MediaPlaybackItemChangedReason.Error)
+                        Error("Unable to decode audio.");
+                });
+            };
+            player.Source = list;
+            player.Play();
+            Render();
+        }
+        catch (Exception ex) { Error(ex.Message); }
+    }
+    static MediaPlaybackItem Item(Song s) => new(MediaSource.CreateFromUri(new Uri(s.Path)));
+    void PrepareNext()
+    {
+        if (chain == null || active == null || song == null)
+            return;
+        var list = chain.Items;
+        int i = list.IndexOf(active);
+        if (i < 0)
+            return;
+        while (list.Count > i + 1)
+            list.RemoveAt(list.Count - 1);
+        if (repeat || queue.Count > 0)
+            list.Add(Item(repeat ? song : queue[0]));
+    }
+    void End()
+    {
+        if (song == null || active == null || chain == null)
+            return;
+        if (listen.Finish(duration, true))
+        {
+            var utc = DateTime.UtcNow.Ticks;
+            if (db.Complete(song.Id, listen.Token, utc))
+            {
+                var match = songs.FirstOrDefault(x => x.Id == song.Id) ?? song;
+                match.Local++;
+                match.Recent = utc;
+            }
+        }
+        active = null;
+        if (repeat || queue.Count > 0)
+        {
+            if (!repeat)
+            {
+                past.Add(song);
+                song = queue[0];
+                queue.RemoveAt(0);
+            }
+            duration = song.Seconds;
+            listen = new();
+            active = chain.CurrentItem;
+            if (active == null)
+            {
+                Open(song);
+                return;
+            }
+            PrepareNext();
+        }
+        else
+        {
+            chain = null;
+            player.Source = null;
+        }
+        Render();
+    }
+    void Error(string text)
+    {
+        active = null;
+        chain = null;
+        player.Source = null;
+        Render();
+        Info("Could not play this file. " + text);
+    }
+    void Toggle()
+    {
+        if (active == null)
+        {
+            if (song != null)
+                Open(song);
+            else
+                Navigate("Settings");
+        }
+        else if (Playing)
+            player.Pause();
+        else
+            player.Play();
+    }
+    void Next()
+    {
+        if (queue.Count == 0)
+        {
+            active = null;
+            chain = null;
+            player.Source = null;
+            Render();
+            return;
+        }
+        if (song != null)
+            past.Add(song);
+        var s = queue[0];
+        queue.RemoveAt(0);
+        Open(s);
+    }
+    void Previous()
+    {
+        if (active != null && Position > 3)
+        {
+            Seek(0);
+            return;
+        }
+        if (past.Count == 0)
+        {
+            if (song != null)
+                Open(song);
+            return;
+        }
+        if (song != null)
+            queue.Insert(0, song);
+        var s = past[^1];
+        past.RemoveAt(past.Count - 1);
+        Open(s);
+    }
+    void Seek(double ratio)
+    {
+        if (active == null || duration <= 0)
+            return;
+        double pos = duration * Math.Clamp(ratio, 0, 1);
+        if (Playing)
+            listen.Sample(Position);
+        listen.Seek(pos);
+        player.PlaybackSession.Position = TimeSpan.FromSeconds(pos);
+    }
+    void ShuffleQueue()
+    {
+        unshuffled = queue.ToList();
+        queue = queue.OrderBy(_ => Random.Shared.Next()).ToList();
+    }
+    void ChangeQueue()
+    {
+        PrepareNext();
+        Render();
+    }
+    void Shuffle()
+    {
+        shuffle = !shuffle;
+        if (shuffle)
+            ShuffleQueue();
+        else
+            queue = queue.OrderBy(x => unshuffled.IndexOf(x)).ToList();
         ChangeQueue();
     }
 }

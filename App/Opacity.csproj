@@ -14,7 +14,7 @@
 <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.7" />
 <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="2.1.11" /><PackageReference Include="TagLibSharp" Version="2.3.0" />
 <PackageReference Include="DiscordRichPresence" Version="1.6.1.70" />
-<Resource Include="Assets\*.ttf;Assets\*.png" />
+<Resource Include="Assets\*.ttf;Assets\*.png;Assets\OFL.txt" />
 </ItemGroup>
 </Project>
 

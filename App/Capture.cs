@@ -1,48 +1,103 @@
 namespace Opal;
-internal partial class Shell {
+
+internal partial class Shell
+{
     partial void DialogChecks(Action<string> capture);
     partial void SettingsChecks(Action<string> capture);
-    partial void VisualCheck(){
-        if(!args.Contains("--capture"))return;
-        Dispatcher.InvokeAsync(()=>{
-            var root=(Grid)Content;
-            var log=Path.Combine(Program.Root,"checks.txt");
-            try{
-                File.WriteAllText(log,$"{songs.Count} tracks, {songs.Sum(x=>x.Plays)} plays\n");
-                var en=Find(songs,"Dramaturgy");var jp=Find(songs,"ドラマツルギー");
-                var clock=System.Diagnostics.Stopwatch.StartNew();
-                for(int i=0;i<50;i++)SortSongs(songs,"Most played");
-                File.AppendAllText(log,$"Same bilingual match: {en.Intersect(jp).Any()}, 50 sorts in {clock.ElapsedMilliseconds} ms\n");
-                foreach(int width in new[]{1920,1000,1280}){
-                    int height=width==1920?1080:720;
-                    Width=width;Height=height;root.Width=width;root.Height=height;UpdateLayout();
-                    void Layout(){root.Measure(new Size(width,height));root.Arrange(new Rect(0,0,width,height));root.UpdateLayout();}
+    partial void VisualCheck()
+    {
+        if (!args.Contains("--capture"))
+            return;
+        Dispatcher.InvokeAsync(() =>
+        {
+            var root = (Grid)Content;
+            var log = Path.Combine(Program.Root, "checks.txt");
+            try
+            {
+                File.WriteAllText(log, $"{songs.Count} tracks, {songs.Sum(x => x.Plays)} plays\n");
+                var en = Find(songs, "Dramaturgy");
+                var jp = Find(songs, "ドラマツルギー");
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 50; i++)
+                    Find(songs, i % 2 == 0 ? "Eve" : "ドラマツルギー");
+                File.AppendAllText(log, $"{Albums(songs).Count()} albums, {VisibleMixes.Count()} playlists, 50 searches in {clock.ElapsedMilliseconds} ms\n");
+                clock.Restart();
+                for (int i = 0; i < 50; i++)
+                    SortSongs(songs, "Most played");
+                File.AppendAllText(log, $"Same bilingual match: {en.Intersect(jp).Any()}, 50 sorts in {clock.ElapsedMilliseconds} ms\n");
+                foreach (int width in new[] { 1920, 1000, 1280 })
+                {
+                    int height = width == 1920 ? 1080 : 720;
+                    Width = width;
+                    Height = height;
+                    root.Width = width;
+                    root.Height = height;
+                    UpdateLayout();
+                    void Layout()
+                    {
+                        root.Measure(new Size(width, height));
+                        root.Arrange(new Rect(0, 0, width, height));
+                        root.UpdateLayout();
+                    }
                     Layout();
-                    void Capture(string name){
+                    void Capture(string name)
+                    {
                         Layout();
-                        double scale=width==1280?1.5:1;
-                        var target=new RenderTargetBitmap((int)(width*scale),(int)(height*scale),96*scale,96*scale,PixelFormats.Pbgra32);
-                        var surface=new DrawingVisual();
-                        using(var ctx=surface.RenderOpen()){
-                            var rect=new Rect(0,0,width,height);
-                            ctx.DrawRectangle(Background,null,rect);
-                            ctx.DrawRectangle(new VisualBrush(root){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=rect},null,rect);
+                        double scale = width == 1280 ? 1.5 : 1;
+                        var target = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+                        var surface = new DrawingVisual();
+                        using (var ctx = surface.RenderOpen())
+                        {
+                            var rect = new Rect(0, 0, width, height);
+                            ctx.DrawRectangle(Background, null, rect);
+                            ctx.DrawRectangle(new VisualBrush(root) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = rect }, null, rect);
                         }
                         target.Render(surface);
-                        var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(target));
-                        using var file=File.Create(Path.Combine(Program.Root,width+"-"+name+".png"));png.Save(file);
+                        var png = new PngBitmapEncoder();
+                        png.Frames.Add(BitmapFrame.Create(target));
+                        using var file = File.Create(Path.Combine(Program.Root, width + "-" + name + ".png"));
+                        png.Save(file);
                     }
-                    if(songs.Count==0){Render();Capture("Empty");Navigate("Settings");Capture("Settings");continue;}
-                    song=en.FirstOrDefault()??songs[0];queue=AlbumSongs(song.AlbumKey).Take(10).ToList();
-                    foreach(var name in new[]{"Home","Now","Queue","Albums","Tracks","Search","Album","Artists","Genres"}){
-                        if(name=="Search"){search.Text=song.AlbumArtist;typing.Stop();query=search.Text;}
-                        Navigate(name,name=="Album"?song.AlbumKey:name=="Artists"?song.AlbumArtist:"");Capture(name);
+                    if (songs.Count == 0)
+                    {
+                        Render();
+                        Capture("Empty");
+                        Navigate("Settings");
+                        Capture("Settings");
+                        continue;
                     }
-                    DialogChecks(Capture);SettingsChecks(Capture);
-                    File.AppendAllText(log,width+" OK\n");
+                    song = songs.FirstOrDefault(x => x.Title == "Chocolate Town") ?? en.FirstOrDefault() ?? songs[0];
+                    queue = songs.Where(x => x.Id != song.Id).OrderByDescending(x => x.Plays).DistinctBy(s => s.AlbumKey).Take(8).ToList();
+                    foreach (var name in new[] { "Home", "Now", "Queue", "Albums", "Tracks", "Search", "Album", "Artists", "Genres" })
+                    {
+                        if (name == "Search")
+                        {
+                            search.Text = en.FirstOrDefault()?.AlbumArtist ?? song.AlbumArtist;
+                            typing.Stop();
+                            query = search.Text;
+                        }
+                        Navigate(name, name == "Album" ? (en.FirstOrDefault() ?? song).AlbumKey : name == "Artists" ? (en.FirstOrDefault() ?? song).AlbumArtist : "");
+                        Capture(name);
+                    }
+                    DialogChecks(Capture);
+                    SettingsChecks(Capture);
+                    if (width == 1920)
+                    {
+                        var multi = songs.FirstOrDefault(s => s.Disc >= 2);
+                        if (multi != null)
+                        {
+                            Navigate("Album", multi.AlbumKey);
+                            Capture("Multidisc");
+                        }
+                        query = "__No_match__";
+                        Navigate("Search");
+                        Capture("NoResults");
+                    }
+                    File.AppendAllText(log, width + " OK\n");
                 }
-            }catch(Exception ex){File.AppendAllText(log,ex.ToString());Environment.ExitCode=1;}
+            }
+            catch (Exception ex) { File.AppendAllText(log, ex.ToString()); Environment.ExitCode = 1; }
             Close();
-        },DispatcherPriority.ApplicationIdle);
+        }, DispatcherPriority.ApplicationIdle);
     }
 }

@@ -1,14 +1,17 @@
 using Microsoft.Data.Sqlite;
 namespace Opal;
 
-internal sealed class Library {
+internal sealed class Library
+{
     public readonly string Root;
-    static Library()=>SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
-    static readonly JsonSerializerOptions Options=new(){IncludeFields=true,IgnoreReadOnlyProperties=true};
-    public Library(string root){
-        Directory.CreateDirectory(root);Root=root;
-        using var db=Open();
-        Exec(db,"""
+    static Library() => SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
+    static readonly JsonSerializerOptions Options = new() { IncludeFields = true, IgnoreReadOnlyProperties = true };
+    public Library(string root)
+    {
+        Directory.CreateDirectory(root);
+        Root = root;
+        using var db = Open();
+        Exec(db, """
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS songs(id TEXT PRIMARY KEY,data TEXT,source TEXT,tags TEXT);
             CREATE TABLE IF NOT EXISTS history(id TEXT,utc INTEGER,plays INTEGER,PRIMARY KEY(id,utc));
@@ -19,106 +22,207 @@ internal sealed class Library {
             PRAGMA user_version=1;
             """);
     }
-    SqliteConnection Open(){var c=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=Path.Combine(Root,"library.db")}.ToString());c.Open();return c;}
-    static int Exec(SqliteConnection db,string sql,params object[] values){
-        using var c=db.CreateCommand();c.CommandText=sql;
-        for(var i=0;i<values.Length;i++)c.Parameters.AddWithValue("$"+i,values[i]);
+    SqliteConnection Open()
+    {
+        var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.Combine(Root, "library.db") }.ToString());
+        c.Open();
+        return c;
+    }
+    static int Exec(SqliteConnection db, string sql, params object[] values)
+    {
+        using var c = db.CreateCommand();
+        c.CommandText = sql;
+        for (var i = 0; i < values.Length; i++)
+            c.Parameters.AddWithValue("$" + i, values[i]);
         return c.ExecuteNonQuery();
     }
-    static void Query(SqliteConnection db,string sql,Action<SqliteDataReader> action){
-        using var c=db.CreateCommand();c.CommandText=sql;using var reader=c.ExecuteReader();while(reader.Read())action(reader);
+    static void Query(SqliteConnection db, string sql, Action<SqliteDataReader> action)
+    {
+        using var c = db.CreateCommand();
+        c.CommandText = sql;
+        using var reader = c.ExecuteReader();
+        while (reader.Read())
+            action(reader);
     }
-    public T Get<T>(string key,T fallback){
-        using var db=Open();using var q=db.CreateCommand();
-        q.CommandText="SELECT value FROM settings WHERE key=$key";q.Parameters.AddWithValue("$key",key);
-        return q.ExecuteScalar() is string data?JsonSerializer.Deserialize<T>(data,Options)??fallback:fallback;
+    public T Get<T>(string key, T fallback)
+    {
+        using var db = Open();
+        using var q = db.CreateCommand();
+        q.CommandText = "SELECT value FROM settings WHERE key=$key";
+        q.Parameters.AddWithValue("$key", key);
+        return q.ExecuteScalar() is string data ? JsonSerializer.Deserialize<T>(data, Options) ?? fallback : fallback;
     }
-    public void Put<T>(string key,T val){using var db=Open();Exec(db,"INSERT OR REPLACE INTO settings VALUES($0,$1)",key,JsonSerializer.Serialize(val,Options));}
-    public bool Complete(string id,string token,long ticks){
-        using var db=Open();return Exec(db,"INSERT OR IGNORE INTO events VALUES($0,$1,$2)",token,id,ticks)>0;
+    public void Put<T>(string key, T val)
+    {
+        using var db = Open();
+        Exec(db, "INSERT OR REPLACE INTO settings VALUES($0,$1)", key, JsonSerializer.Serialize(val, Options));
     }
-    public List<(string Old,string New,bool Accepted)> Links(){
-        var result=new List<(string,string,bool)>();using var db=Open();Query(db,"SELECT old,new,accepted FROM moves",r=>result.Add((r.GetString(0),r.GetString(1),r.GetBoolean(2))));return result;
+    public bool Complete(string id, string token, long ticks)
+    {
+        using var db = Open();
+        return Exec(db, "INSERT OR IGNORE INTO events VALUES($0,$1,$2)", token, id, ticks) > 0;
     }
-    public void Link(string from,bool accept){using var db=Open();Exec(db,"UPDATE moves SET accepted=$0 WHERE old=$1",accept?1:0,from);}
-    public List<Song> Load(){
-        using var db=Open();var items=new Dictionary<string,Song>();
-        Query(db,"SELECT data FROM songs",r=>{var x=JsonSerializer.Deserialize<Song>(r.GetString(0),Options)!;items[x.Id]=x;});
-        var aliases=Links().Where(l=>l.Accepted).ToDictionary(l=>l.Old,l=>l.New);
-        string Canon(string id){for(int i=0;i<aliases.Count&&aliases.TryGetValue(id,out var n);i++)id=n;return id;}
-        foreach(var k in aliases.Keys)if(items.ContainsKey(Canon(k)))items.Remove(k);
-        Query(db,"SELECT id,count(*),max(utc) FROM events GROUP BY id",r=>{
-            if(items.TryGetValue(Canon(r.GetString(0)),out var s)){s.Local+=r.GetInt64(1);s.Recent=Math.Max(s.Recent,r.GetInt64(2));}
+    public List<(string Old, string New, bool Accepted)> Links()
+    {
+        var result = new List<(string, string, bool)>();
+        using var db = Open();
+        Query(db, "SELECT old,new,accepted FROM moves", r => result.Add((r.GetString(0), r.GetString(1), r.GetBoolean(2))));
+        return result;
+    }
+    public void Link(string from, bool accept)
+    {
+        using var db = Open();
+        Exec(db, "UPDATE moves SET accepted=$0 WHERE old=$1", accept ? 1 : 0, from);
+    }
+    public List<Song> Load()
+    {
+        using var db = Open();
+        var items = new Dictionary<string, Song>();
+        Query(db, "SELECT data FROM songs", r => { var x = JsonSerializer.Deserialize<Song>(r.GetString(0), Options)!; items[x.Id] = x; });
+        var aliases = Links().Where(l => l.Accepted).ToDictionary(l => l.Old, l => l.New);
+        string Canon(string id)
+        {
+            for (int i = 0; i < aliases.Count && aliases.TryGetValue(id, out var n); i++)
+                id = n;
+            return id;
+        }
+        foreach (var k in aliases.Keys)
+        if (items.ContainsKey(Canon(k)))
+            items.Remove(k);
+        Query(db, "SELECT id,count(*),max(utc) FROM events GROUP BY id", r =>
+        {
+            if (items.TryGetValue(Canon(r.GetString(0)), out var s))
+            {
+                s.Local += r.GetInt64(1);
+                s.Recent = Math.Max(s.Recent, r.GetInt64(2));
+            }
         });
+        Song.GroupExtensions(items.Values);
         return items.Values.ToList();
     }
-    public string Import(string archive,bool live,string folder,Action<string> progress){
-        var data=new ImportData();
+    public string Import(string archive, bool live, string folder, Action<string> progress)
+    {
+        var data = new ImportData();
         progress("Checking listening history…");
-        if(archive.Length>0)data.ReadArchive(archive);
-        if(live)data.ReadLive(progress);
-        if(folder.Length>0)data.ReadFolder(folder);
-        var tracks=data.Scan(Root,progress).ToArray();
-        if(tracks.Length==0)throw new InvalidDataException("No songs found.");
-        var prior=Load();
-        var rejected=Links().Where(x=>!x.Accepted).Select(l=>l.Old).ToHashSet();
-        var existing=prior.ToDictionary(s=>s.Id);
-        var candidates=prior.Where(s=>!rejected.Contains(s.Id)&&!data.Latest.ContainsKey(s.Id)&&!File.Exists(s.Path)).ToLookup(s=>s.Original+"|"+s.AlbumKey+"|"+s.Number+"|"+s.Disc);
-        foreach(var s in tracks){
-            if(existing.TryGetValue(s.Id,out var prev)){
-                if(s.Imported<prev.Imported){s.Imported=prev.Imported;if(folder.Length==0)data.Resets++;}
-                if(s.Missing){
-                    s.Original=prev.Original;s.Number=prev.Number;s.Disc=prev.Disc;s.Cover=prev.Cover;s.Release=prev.Release;
-                    s.Year=prev.Year;s.Genre=prev.Genre;s.Credits=prev.Credits;s.AlbumArtist=prev.AlbumArtist;
-                    s.Added=prev.Added;if(s.Seconds==0)s.Seconds=prev.Seconds;
+        if (archive.Length > 0)
+            data.ReadArchive(archive);
+        if (live)
+            data.ReadLive(progress);
+        if (folder.Length > 0)
+            data.ReadFolder(folder);
+        var tracks = data.Scan(Root, progress).ToArray();
+        if (tracks.Length == 0)
+            throw new InvalidDataException("No songs found.");
+        Song.GroupExtensions(tracks);
+        var prior = Load();
+        var rejected = Links().Where(x => !x.Accepted).Select(l => l.Old).ToHashSet();
+        var existing = prior.ToDictionary(s => s.Id);
+        var candidates = prior.Where(s => !rejected.Contains(s.Id) && !data.Latest.ContainsKey(s.Id) && !File.Exists(s.Path)).ToLookup(s => s.Original + "|" + s.Album + "|" + s.AlbumArtist + "|" + s.Number + "|" + s.Disc);
+        foreach (var s in tracks)
+        {
+            if (existing.TryGetValue(s.Id, out var prev))
+            {
+                if (s.Imported < prev.Imported)
+                {
+                    s.Imported = prev.Imported;
+                    if (folder.Length == 0)
+                        data.Resets++;
                 }
-                if(folder.Length>0&&s.Title==s.Original)s.Title=prev.Title;
-                s.Recent=Math.Max(s.Recent,prev.Recent);continue;
+                if (s.Missing)
+                {
+                    s.Original = prev.Original;
+                    s.Number = prev.Number;
+                    s.Disc = prev.Disc;
+                    s.Cover = prev.Cover;
+                    s.Release = prev.Release;
+                    s.Year = prev.Year;
+                    s.Genre = prev.Genre;
+                    s.Credits = prev.Credits;
+                    s.AlbumArtist = prev.AlbumArtist;
+                    s.Added = prev.Added;
+                    if (s.Seconds == 0)
+                        s.Seconds = prev.Seconds;
+                }
+                if (folder.Length > 0 && s.Title == s.Original)
+                    s.Title = prev.Title;
+                s.Recent = Math.Max(s.Recent, prev.Recent);
+                continue;
             }
-            var k=s.Original+"|"+s.AlbumKey+"|"+s.Number+"|"+s.Disc;
-            var matched=candidates[k].Where(p=>Math.Abs(p.Seconds-s.Seconds)<.05&&p.Artist==s.Artist&&s.Seconds>0).ToArray();
-            if(matched.Length==1&&tracks.Count(x=>x.Original==s.Original&&x.AlbumKey==s.AlbumKey&&x.Number==s.Number&&x.Disc==s.Disc)==1){
-                var old=matched[0];data.Moves.Add((old.Id,s.Id));
-                s.Imported=Math.Max(s.Imported,old.Imported);s.Recent=Math.Max(s.Recent,old.Recent);
+            var k = s.Original + "|" + s.Album + "|" + s.AlbumArtist + "|" + s.Number + "|" + s.Disc;
+            var matched = candidates[k].Where(p => Math.Abs(p.Seconds - s.Seconds) < .05 && p.Artist == s.Artist && s.Seconds > 0).ToArray();
+            if (matched.Length == 1 && tracks.Count(x => x.Original == s.Original && x.Album == s.Album && x.AlbumArtist == s.AlbumArtist && x.Number == s.Number && x.Disc == s.Disc) == 1)
+            {
+                var old = matched[0];
+                data.Moves.Add((old.Id, s.Id));
+                s.Imported = Math.Max(s.Imported, old.Imported);
+                s.Recent = Math.Max(s.Recent, old.Recent);
             }
         }
         progress("Saving library…");
-        using var db=Open();using var tx=db.BeginTransaction();
-        void Run(string sql,params object[] args){
-            using var c=db.CreateCommand();c.Transaction=tx;c.CommandText=sql;
-            for(int i=0;i<args.Length;i++)c.Parameters.AddWithValue("$"+i,args[i]);c.ExecuteNonQuery();
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        void Run(string sql, params object[] args)
+        {
+            using var c = db.CreateCommand();
+            c.Transaction = tx;
+            c.CommandText = sql;
+            for (int i = 0; i < args.Length; i++)
+                c.Parameters.AddWithValue("$" + i, args[i]);
+            c.ExecuteNonQuery();
         }
-        using var history=db.CreateCommand();history.Transaction=tx;
-        history.CommandText="INSERT OR IGNORE INTO history VALUES($id,$utc,$count)";
-        var id=history.Parameters.Add("$id",SqliteType.Text);var time=history.Parameters.Add("$utc",SqliteType.Integer);var count=history.Parameters.Add("$count",SqliteType.Integer);
+        using var history = db.CreateCommand();
+        history.Transaction = tx;
+        history.CommandText = "INSERT OR IGNORE INTO history VALUES($id,$utc,$count)";
+        var id = history.Parameters.Add("$id", SqliteType.Text);
+        var time = history.Parameters.Add("$utc", SqliteType.Integer);
+        var count = history.Parameters.Add("$count", SqliteType.Integer);
         history.Prepare();
-        var sources=Get("paths",new Dictionary<string,string>());var lastRows=new Dictionary<string,SourceRow>();var previous=new Dictionary<string,long>();var recent=new Dictionary<string,long>();
-        var moves=data.Moves.GroupBy(m=>m.New).ToDictionary(g=>g.Key,g=>g.First().Old);
-        foreach(var snap in data.History){
-            time.Value=snap.CapturedAtUtc.UtcTicks;
-            foreach(var row in snap.Tracks){
-                if(string.IsNullOrWhiteSpace(row.SourceUrl))continue;
-                var key=row.Key;sources[key]=row.SourceUrl;lastRows[key]=row;id.Value=key;count.Value=row.PlayCount;history.ExecuteNonQuery();
-                var before=moves.GetValueOrDefault(key,key);
-                if(previous.TryGetValue(previous.ContainsKey(key)?key:before,out long pc)&&row.PlayCount>pc)recent[key]=snap.CapturedAtUtc.UtcTicks;
-                previous[key]=row.PlayCount;
+        var sources = Get("paths", new Dictionary<string, string>());
+        var lastRows = new Dictionary<string, SourceRow>();
+        var previous = new Dictionary<string, long>();
+        var recent = new Dictionary<string, long>();
+        var moves = data.Moves.GroupBy(m => m.New).ToDictionary(g => g.Key, g => g.First().Old);
+        foreach (var snap in data.History)
+        {
+            time.Value = snap.CapturedAtUtc.UtcTicks;
+            foreach (var row in snap.Tracks)
+            {
+                if (string.IsNullOrWhiteSpace(row.SourceUrl))
+                    continue;
+                var key = row.Key;
+                sources[key] = row.SourceUrl;
+                lastRows[key] = row;
+                id.Value = key;
+                count.Value = row.PlayCount;
+                history.ExecuteNonQuery();
+                var before = moves.GetValueOrDefault(key, key);
+                if (previous.TryGetValue(previous.ContainsKey(key) ? key : before, out long pc) && row.PlayCount > pc)
+                    recent[key] = snap.CapturedAtUtc.UtcTicks;
+                previous[key] = row.PlayCount;
             }
         }
-        foreach(var s in tracks){
-            sources[s.Id]=s.Path;
-            if(s.Recent==0||data.Latest[s.Id].Tags.Count==0)s.Recent=Math.Max(s.Recent,recent.GetValueOrDefault(s.Id));
-            Run("INSERT INTO songs VALUES($0,$1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=$1,source=$2,tags=CASE WHEN $3='{}' THEN songs.tags ELSE $3 END",s.Id,JsonSerializer.Serialize(s,Options),s.Path,JsonSerializer.Serialize(data.Latest[s.Id].Tags));
+        foreach (var s in tracks)
+        {
+            sources[s.Id] = s.Path;
+            if (s.Recent == 0 || data.Latest[s.Id].Tags.Count == 0)
+                s.Recent = Math.Max(s.Recent, recent.GetValueOrDefault(s.Id));
+            Run("INSERT INTO songs VALUES($0,$1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=$1,source=$2,tags=CASE WHEN $3='{}' THEN songs.tags ELSE $3 END", s.Id, JsonSerializer.Serialize(s, Options), s.Path, JsonSerializer.Serialize(data.Latest[s.Id].Tags));
         }
-        foreach(var m in data.Moves){
-            if(lastRows.TryGetValue(m.Old,out var r)){
-                var lost=new Song{Title=r.Title,Original=r.Title,Artist=r.Artist,Album=r.Album,AlbumArtist=r.Artist,Path=r.SourceUrl,Id=r.Key,Imported=r.PlayCount,Missing=true};
-                Run("INSERT OR IGNORE INTO songs VALUES($0,$1,$2,'{}')",m.Old,JsonSerializer.Serialize(lost,Options),r.SourceUrl);
+        foreach (var m in data.Moves)
+        {
+            if (lastRows.TryGetValue(m.Old, out var r))
+            {
+                var lost = new Song { Title = r.Title, Original = r.Title, Artist = r.Artist, Album = r.Album, AlbumArtist = r.Artist, Path = r.SourceUrl, Id = r.Key, Imported = r.PlayCount, Missing = true };
+                Run("INSERT OR IGNORE INTO songs VALUES($0,$1,$2,'{}')", m.Old, JsonSerializer.Serialize(lost, Options), r.SourceUrl);
             }
         }
-        foreach(var move in data.Moves)Run("INSERT OR IGNORE INTO moves VALUES($0,$1,1)",move.Old,move.New);
-        foreach(var s in prior)sources[s.Id]=s.Path;
-        Run("INSERT OR REPLACE INTO settings VALUES('paths',$0)",JsonSerializer.Serialize(sources));
-        if(live)Run("INSERT OR REPLACE INTO settings VALUES('wmpLists',$0)",JsonSerializer.Serialize(data.Playlists));
+        foreach (var move in data.Moves)
+            Run("INSERT OR IGNORE INTO moves VALUES($0,$1,1)", move.Old, move.New);
+        foreach (var s in prior)
+            sources[s.Id] = s.Path;
+        Run("INSERT OR REPLACE INTO settings VALUES('paths',$0)", JsonSerializer.Serialize(sources));
+        if (live)
+            Run("INSERT OR REPLACE INTO settings VALUES('wmpLists',$0)", JsonSerializer.Serialize(data.Playlists));
         tx.Commit();
         return $"{tracks.Length:N0} tracks · {data.History.Count} snapshots · {data.Moves.Count} matches · {data.Ambiguous} uncertain · {data.Resets} lower counts · {data.Errors} read errors";
     }
