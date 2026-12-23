@@ -57,12 +57,18 @@ internal partial class Shell
         box.TextChanged += (_, _) => change(box.Text.Trim());
         return box;
     }
-    FrameworkElement Editor(AlbumEdit album)
+    FrameworkElement Editor(AlbumEdit album, DiscRip? disc = null)
     {
+        var destination = T("", 17, 500);
+        void UpdateFolder()
+        {
+            if (disc != null) ShowFolder(destination, disc.Folder);
+        }
+        UpdateFolder();
         FrameworkElement Common(string key, string? caption = null) => Labeled(caption ?? key,
-            Bound(album.Common[key], v => album.Common[key] = v), "Enter " + key);
+            Bound(album.Common[key], v => { album.Common[key] = v; UpdateFolder(); }), "Enter " + key);
         var first = album.Rows[0].Song;
-        var top = Pair(T("Edit metadata", 36, 700), H(T("MusicBrainz", 18, 400, Muted), Gap(14),
+        var top = Pair(disc == null ? T("Edit metadata", 36, 700) : DiscHeading(disc, false), H(T("MusicBrainz", 18, 400, Muted), Gap(14),
             ActionButton("Auto search", () => AutoSearch(album)), Gap(22),
             Btn(Pad(T("Search manually", 17, 500), 8, 0), () => ManualSearch(album), "Search MusicBrainz", 44)));
         var cover = Cols("150", "*");
@@ -76,12 +82,49 @@ internal partial class Shell
         if (album.Cover != "")
             left.Children.Add(Link("Remove staged artwork", () => { album.Cover = ""; Render(); }));
         var foot = new Grid();
-        Grid LineGrid() => Cols("60", "1.25*", "1.25*", "*", "76");
+        Grid LineGrid() => Cols(disc == null ? "60" : "96", "1.25*", "1.25*", "*", "76");
         var headers = LineGrid();
         headers.Height = 43;
         string[] names = ["No.", "Title", "Display title", "Artist", "Length"];
-        for (int i = 0; i < 5; i++)
+        for (int i = 1; i < 5; i++)
             Place(headers, Pad(T(names[i], 16, 500, Muted), 9, 0), 0, i);
+        var count = T(album.Rows.Length + " tracks", 17, 400, Muted);
+        var start = disc == null ? null : ActionButton("Start ripping", () => StartRip(disc), true);
+        var ticks = new List<Border>();
+        void UpdateSelection()
+        {
+            if (disc == null) return;
+            int n = disc.Picks.Length;
+            count.Text = n + " selected";
+            start!.IsEnabled = n > 0 && !importing;
+            for (int i = 0; i < ticks.Count; i++)
+            {
+                bool on = i == 0 ? n == disc.Selected.Length : disc.Selected[i - 1];
+                bool mixed = i == 0 && n > 0 && !on;
+                var tick = ticks[i];
+                tick.Background = tick.BorderBrush = BrushOf(on || mixed ? Accent : Line);
+                tick.Child = on ? I(48) : mixed ? Box(null, Bg, 1, 10, 2) : null;
+                if (!on && !mixed) tick.BorderBrush = BrushOf(Muted);
+            }
+        }
+        UIElement Label(TextBlock text, int index)
+        {
+            if (disc == null) return Center(text);
+            var tick = Box(null, Line, 5, 20, 20);
+            tick.BorderThickness = new Thickness(1);
+            ticks.Add(tick);
+            var button = Btn(tick, () =>
+            {
+                if (index < 0) Array.Fill(disc.Selected, !disc.Selected.All(x => x));
+                else disc.Selected[index] = !disc.Selected[index];
+                UpdateSelection();
+            }, index < 0 ? "Select or clear all tracks" : "Toggle track " + (index + 1), 43, 44);
+            var line = Cols("44", "*");
+            Place(line, button);
+            Place(line, Center(text), 0, 1);
+            return line;
+        }
+        Place(headers, Label(T(names[0], 16, 500, Muted), -1));
         var selected = new List<(Border background, TextBox field)>();
         void Select(int index)
         {
@@ -105,11 +148,11 @@ internal partial class Shell
             int index = i;
             var edit = album.Rows[i];
             var grid = LineGrid();
-            grid.Height = 50;
+            grid.Height = disc != null && host.ActualHeight < 900 ? 46 : 50;
             var bg = Box(grid, "#00000000", 8);
             bg.Tag = index;
             var number = T(edit.Song.Number == 0 ? (i + 1).ToString() : edit.Song.Number.ToString(), 16, 400, Muted);
-            Place(grid, Center(number));
+            Place(grid, Label(number, index));
             string[] keys = ["Title", "Display title", "Artist"];
             for (int j = 0; j < keys.Length; j++)
             {
@@ -121,7 +164,7 @@ internal partial class Shell
                 box.Margin = new Thickness(3, 0, 3, 0);
                 box.BorderThickness = new Thickness(1);
                 box.BorderBrush = Brushes.Transparent;
-                box.ToolTip = key + " · Disc " + edit.Song.Disc + " · " + Path.GetFileName(edit.Song.Path);
+                box.ToolTip = key + " · Disc " + edit.Song.Disc + " · " + (disc == null ? Path.GetFileName(edit.Song.Path) : $"Track {i + 1}");
                 box.GotKeyboardFocus += (_, _) => { Select(index); box.BorderBrush = BrushOf(Accent); box.Background = BrushOf("#17191D"); };
                 box.LostKeyboardFocus += (_, _) => { box.BorderBrush = Brushes.Transparent; box.Background = Brushes.Transparent; };
                 if (j == 1)
@@ -133,16 +176,23 @@ internal partial class Shell
             rows.Children.Add(bg);
         }
         Select(album.Selected);
+        UpdateSelection();
         var table = Rows("a", "*", "a");
-        Place(table, V(Pair(H(T("Tracks", 28, 700), Gap(16), T(album.Rows.Length + " tracks", 17, 400, Muted)), T("Display titles are local only.", 16, 400, Muted)), Space(15), headers, Rule()));
+        Place(table, V(Pair(H(T("Tracks", 28, 700), Gap(16), count), T(disc != null && album.Notice != "" ? album.Notice : "Display titles are local only.", 16, 400, Muted)), Space(15), headers, Rule()));
         Place(table, Scroll(rows), 1);
         Place(table, V(Rule(), Space(15), foot), 2);
         var body = Cols(BodyWidth < 1160 ? "368" : "414", "26", "*");
+        if (disc != null) left.Margin = new Thickness(0, 0, 12, 0);
         Place(body, Card(Scroll(left), 24));
         Place(body, Card(table, 24), 0, 2);
         var view = Rows("a", "*", "a");
         Place(view, Pad(top, 0, 0, 0, 25));
         Place(view, body, 1);
+        if (disc != null)
+        {
+            Place(view, Pad(RipFooter(disc, destination, start!), 0, 24, 0, 0), 2);
+            return view;
+        }
         Place(view, Pad(Pair(T(saving ? "Saving and verifying files…" : album.Notice, 17, 400, Muted),
             H(ActionButton("Cancel", () => { if (LeaveEditor()) Render(); }), Gap(14),
             ActionButton("Save changes", () => Review(album), true))), 0, 24, 0, 0), 2);

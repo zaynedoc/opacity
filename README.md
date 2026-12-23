@@ -1,6 +1,6 @@
 # Opacity Wrap
 
-First review build for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
+Version 0.3.0 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
 
 ## Start listening
 
@@ -16,6 +16,15 @@ First review build for Windows x64. Open Opacity.exe to use the standalone playe
 * Imported lists keep their order. Editing one makes it independent of WMPL updates. Use the cover or options menu for a description and custom image. Duplicate entries are allowed.
 * Discord sharing and closing to the tray start off. Set an application ID or reuse Wrap's configuration. No music is uploaded. The client sends title, artist, artwork key, album and playback state to Discord only with sharing enabled.
 * Settings exports UTF-8 CSV. The optional WMPL_WRAP_DATA environment variable selects the default Wrap data folder. The application also checks the user's source/repos/media-player/Legacy-WMP-Logger/data folder on first setup.
+
+## Rip an audio CD
+
+1. Insert an audio CD and choose **Rip CD** beside Settings. Select the drive name to rescan or switch drives. The draft stays available as you browse until you rescan or exit.
+2. Choose **Auto search** to send the disc ID to MusicBrainz. Select a release to load its credits. **Search manually** accepts an artist, album, barcode or release ID. Review the matches, choose artwork and adjust the track selection before starting. Display titles stay in the local library.
+3. Choose **Start ripping**. The default is FLAC under Music / Album artist / Album. The folder picker changes the root. Opacity remembers the root and your choice of FLAC or WAV. If a folder exists, a numbered sibling keeps its contents intact.
+4. You can browse during extraction and reopen **Rip CD** for progress. **Stop ripping** discards the staged files and returns to the draft. On completion choose **View album** or **Done**. If library import fails after saving, add the saved folder from the player options.
+
+The Windows reader uses audio track boundaries from the disc table of contents. It rejects data-only discs and unsupported mixed layouts. Progress measures selected audio duration. Opacity verifies decoded audio against the bytes read from the drive before moving the staged folder into place. This cannot detect a drive returning incorrect audio without reporting an error. There is no AccurateRip comparison or drive offset correction. Hardware validation with a physical drive is pending.
 
 ## Edit metadata
 
@@ -41,6 +50,10 @@ Use a separate, disposable directory for every test. `dotnet run --project Tests
 
 For UI diagnostics set OPACITY_PROFILE to an isolated profile and start the executable with `--capture` to render 1920×1080, 1000×720 and a 150% virtual scale. The player checks use exactly two short silent fixtures indexed under the test profile's audio directory. `--check-player` tests pause and transition. `--check-repeat` tests queue clearing and repeat. Remove OPACITY_PROFILE after testing.
 
+The CD tests use generated PCM sectors, exercise both codecs and check cancellation, failed reads, changed discs, collisions and local title retention. Set `OPACITY_TEST_MB` to a separate cache folder to also test MusicBrainz disc, release and barcode lookups.
+
+CD encoding and verification use [CUETools.Codecs and CUETools.Codecs.FLAKE](https://github.com/EntangledBits/CUETools.Codecs) from Entangled Bits, based on work by Gregory S. Chudov and Justin Ruggles. The packages specify [LGPL v3](https://www.gnu.org/licenses/lgpl-3.0.html).
+
 ## Scope
 
-This build implements phases 1–8. CD extraction comes after review. The detailed logistics page and light theme are not included. Playback formats depend on installed Windows codecs. The icon is temporary. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.
+This build implements phases 1–9. The detailed logistics page and light theme are not included. Playback formats depend on installed Windows codecs. The icon is temporary. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.

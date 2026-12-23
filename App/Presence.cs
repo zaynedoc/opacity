@@ -145,7 +145,7 @@ internal partial class Shell
                 return;
             if (importing && !background)
             {
-                Info("Wait for the library refresh to finish before closing.");
+                Info(ripping != null ? "Finish or stop the CD rip before closing." : "Wait for the library refresh to finish before closing.");
                 e.Cancel = true;
                 return;
             }
@@ -167,7 +167,7 @@ internal partial class Shell
                 };
                 menu.Items.Add("Open Opacity", null, (_, _) => RestorePlayer());
                 menu.Items.Add("Play / pause", null, (_, _) => Toggle());
-                menu.Items.Add("Quit", null, (_, _) => { if (importing) { RestorePlayer(); Info("The library is still refreshing."); return; } quitting = true; Close(); });
+                menu.Items.Add("Quit", null, (_, _) => { if (importing) { RestorePlayer(); Info(ripping != null ? "Finish or stop the CD rip before quitting." : "The library is still refreshing."); return; } quitting = true; Close(); });
                 tray = new()
                 {
                     Text = Title,

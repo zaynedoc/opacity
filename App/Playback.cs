@@ -235,6 +235,7 @@ internal partial class Shell
     // Keep the list, its virtualization containers, focus and scroll offset in place.
     void RefreshPlayer()
     {
+        if (page == "Rip") return;
         if (playerFrame == null || page == "Home")
         {
             Render();
@@ -249,6 +250,7 @@ internal partial class Shell
     void Render()
     {
         playerFrame = null;
+        updateRip = null;
         UpdateHeader();
         updates.Clear();
         host.Children.Clear();
@@ -257,6 +259,11 @@ internal partial class Shell
         if (editing != null)
         {
             Place(host, Editor(editing));
+            return;
+        }
+        if (page == "Rip")
+        {
+            Place(host, RipView());
             return;
         }
         if (page == "Now" && song != null)

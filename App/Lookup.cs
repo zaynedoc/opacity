@@ -7,6 +7,7 @@ internal partial class Shell
     {
         var keys = new[] { "Release ID", "Release group ID", "Album artist ID", "Disc ID" };
         var fields = keys.Select(k => Field(album.Common[k])).ToArray();
+        fields[^1].IsReadOnly = album == rip?.Album;
         var body = V();
         for (int i = 0; i < keys.Length; i++)
         {
@@ -36,6 +37,15 @@ internal partial class Shell
     }
     void AutoSearch(AlbumEdit album)
     {
+        if (rip is { } draft && draft.Album == album)
+        {
+            Query(album, "Looking up the CD’s disc ID…", ct => musicBrainz.Disc(draft.Disc.Id, ct), results =>
+            {
+                if (results.Length == 0) ManualSearch(album, "No disc ID match. Try an artist, album or barcode.");
+                else ReleasePicker(album, results, "", "", "");
+            });
+            return;
+        }
         var c = album.Common;
         if (Guid.TryParse(c["Release ID"], out _))
             SearchReleases(album, "", c["Release ID"], "");
@@ -52,7 +62,7 @@ internal partial class Shell
         try
         {
             var result = await request(pending.Token);
-            if (pending.IsCancellationRequested || album != editing || closing)
+            if (pending.IsCancellationRequested || (album != editing && album != rip?.Album) || closing)
                 return;
             Dismiss();
             finish(result);
@@ -161,8 +171,34 @@ internal partial class Shell
             var pick = results[selected];
             void Apply(Edition r)
             {
-                album.Apply(r);
-                Render();
+                if (album != rip?.Album)
+                {
+                    album.Apply(r);
+                    Render();
+                    return;
+                }
+                var options = r.Tracks.GroupBy(t => t.Disc).Where(g => g.Count() == album.Rows.Length &&
+                    (pick.MatchedDisc == 0 || pick.MatchedDisc == g.Key)).ToArray();
+                void UseDisc(int number)
+                {
+                    Dismiss();
+                    foreach (var row in album.Rows) row.Song.Disc = (uint)number;
+                    album.Apply(r);
+                    Render();
+                }
+                if (options.Length == 0)
+                    Info("This release has no matching CD with the same track count.");
+                else if (options.Length == 1)
+                    UseDisc(options[0].Key);
+                else
+                {
+                    var choices = V();
+                    foreach (var g in options)
+                        choices.Children.Add(ActionButton($"Disc {g.Key}   ·   {g.First().Title}", () => UseDisc(g.Key)));
+                    var list = Scroll(choices);
+                    list.MaxHeight = 340;
+                    Dialog("Choose a disc", list, 580);
+                }
             }
             if (pick.Tracks.Length > 0)
             {

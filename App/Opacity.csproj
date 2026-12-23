@@ -8,9 +8,10 @@
 <ImplicitUsings>disable</ImplicitUsings>
 <AssemblyName>Opacity</AssemblyName>
 <ApplicationIcon>Assets\Mark.ico</ApplicationIcon><Product>Opacity Wrap</Product>
-<Version>0.2.13</Version>
+<Version>0.3.0</Version>
 </PropertyGroup>
 <ItemGroup>
+<PackageReference Include="CUETools.Codecs.FLAKE" Version="1.0.5" />
 <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.7" />
 <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="2.1.11" /><PackageReference Include="TagLibSharp" Version="2.3.0" />
 <PackageReference Include="DiscordRichPresence" Version="1.6.1.70" />

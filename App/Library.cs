@@ -135,7 +135,7 @@ internal sealed class Library
         Song.GroupExtensions(items.Values);
         return items.Values.ToList();
     }
-    public string Import(string archive, bool live, string folder, Action<string> progress)
+    public string Import(string archive, bool live, string folder, Action<string> progress, IReadOnlyDictionary<string, string>? displayTitles = null)
     {
         var data = new ImportData();
         progress("Checking listening history…");
@@ -148,6 +148,9 @@ internal sealed class Library
         var tracks = data.Scan(Root, progress).ToArray();
         if (tracks.Length == 0)
             throw new InvalidDataException("No songs found.");
+        if (displayTitles != null && (data.Errors > 0 || tracks.Length != displayTitles.Count ||
+            tracks.Any(s => s.Missing || !displayTitles.ContainsKey(s.Path))))
+            throw new InvalidDataException("Could not read all the saved tracks.");
         Song.GroupExtensions(tracks);
         var prior = Load();
         var rejected = Links().Where(x => !x.Accepted).Select(l => l.Old).ToHashSet();
@@ -183,6 +186,8 @@ internal sealed class Library
                 s.Recent = Math.Max(s.Recent, prev.Recent);
                 continue;
             }
+            if (displayTitles?.TryGetValue(s.Path, out var display) == true && !string.IsNullOrWhiteSpace(display))
+                s.Title = display;
             var k = s.Original + "|" + s.Album + "|" + s.AlbumArtist + "|" + s.Number + "|" + s.Disc;
             var matched = candidates[k].Where(p => Math.Abs(p.Seconds - s.Seconds) < .05 && p.Artist == s.Artist && s.Seconds > 0).ToArray();
             if (matched.Length == 1 && tracks.Count(x => x.Original == s.Original && x.Album == s.Album && x.AlbumArtist == s.AlbumArtist && x.Number == s.Number && x.Disc == s.Disc) == 1)

@@ -7,7 +7,7 @@ namespace Opal;
 internal record Recording(int Disc, int Position, string Title, string Artist, string Id, string Isrc, double Seconds);
 internal record Edition(string Id, string Title, string Artist, string Date, string Country, string Barcode, string Label,
     string Catalog, string Asin, string Group, string ArtistId, string Genre, string Format, string Count,
-    string Variant, Recording[] Tracks);
+    string Variant, Recording[] Tracks, int MatchedDisc = 0);
 
 internal sealed class MusicBrainz(string root)
 {
@@ -16,7 +16,7 @@ internal sealed class MusicBrainz(string root)
     static DateTime next;
     static MusicBrainz()
     {
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("OpacityWrap/0.2.0 (https://github.com/zaynedoc/opacity)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("OpacityWrap/0.3.0 (https://github.com/zaynedoc/opacity)");
     }
     async Task<string> Get(string url, bool art, CancellationToken token)
     {
@@ -99,6 +99,22 @@ internal sealed class MusicBrainz(string root)
             S(j, "disambiguation") is { Length: > 0 } v ? v : S(j, "status"), tracks.ToArray());
     }
     const string Api = "https://musicbrainz.org/ws/2/";
+    public async Task<Edition[]> Disc(string id, CancellationToken token)
+    {
+        try
+        {
+            var path = await Get(Api + "discid/" + Uri.EscapeDataString(id) +
+                "?fmt=json&inc=artist-credits+labels+release-groups&cdstubs=no", false, token);
+            using var doc = JsonDocument.Parse(await File.ReadAllBytesAsync(path, token));
+            return A(doc.RootElement, "releases").Select(release =>
+            {
+                var medium = A(release, "media").FirstOrDefault(m => A(m, "discs").Any(d => S(d, "id") == id));
+                int.TryParse(S(medium, "position"), out int number);
+                return Parse(release) with { MatchedDisc = number };
+            }).ToArray();
+        }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound) { return []; }
+    }
     public async Task<Edition> Lookup(string id, CancellationToken token)
     {
         var path = await Get(Api + "release/" + Guid.Parse(id) + "?fmt=json&inc=recordings+artist-credits+labels+release-groups+isrcs+genres", false, token);

@@ -106,9 +106,9 @@ internal partial class Shell : Window
     }
     void InitHeader()
     {
-        var rip = GlyphButton("Rip CD", "M9.2,11.4 L13,15.2 16.8,11.4 M2.5,13 A10.5,10.5 0 1 1 23.5,13 A10.5,10.5 0 1 1 2.5,13 Z",
-            () => Info("CD ripping is planned for the next build."));
-        var left = H(homeButton, Gap(4), libraryButton, Gap(4), settingsButton, Gap(4), rip);
+        ripButton = GlyphButton("Rip CD", "M9.2,11.4 L13,15.2 16.8,11.4 M2.5,13 A10.5,10.5 0 1 1 23.5,13 A10.5,10.5 0 1 1 2.5,13 Z",
+            OpenDisc);
+        var left = H(homeButton, Gap(4), libraryButton, Gap(4), settingsButton, Gap(4), ripButton);
         // Match the top inset and keep the search group in its existing position.
         double inset = (HeaderHeight - homeButton.Width) / 2;
         left.Margin = new Thickness(inset, 0, 36 - inset, 0);
@@ -146,7 +146,7 @@ internal partial class Shell : Window
         right.Margin = new Thickness(20, 0, 0, 0);
         Place(header, right, 0, 2);
 
-        foreach (var element in new FrameworkElement[] { homeButton, libraryButton, settingsButton, rip,
+        foreach (var element in new FrameworkElement[] { homeButton, libraryButton, settingsButton, ripButton,
             backButton, forwardButton, box, minimize, maximize, close })
             WindowChrome.SetIsHitTestVisibleInChrome(element, true);
 
@@ -177,6 +177,8 @@ internal partial class Shell : Window
     {
         backButton.IsEnabled = editing != null || back.Count > 0;
         forwardButton.IsEnabled = editing == null && forward.Count > 0;
+        StyleToggle(ripButton, page == "Rip" || ripping != null);
+        ripButton.ToolTip = ripping == null ? "Rip CD" : "Ripping CD · Show progress";
         StyleToggle(homeButton, page == "Home" && editing == null);
         StyleToggle(libraryButton, editing != null || page == "Album" || tabs.Contains(page));
         StyleToggle(settingsButton, page == "Settings" && editing == null);

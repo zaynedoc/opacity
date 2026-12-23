@@ -173,6 +173,49 @@ internal partial class Shell
                             }
                         }
                         editing = null;
+                        var cd = new AudioDisc("diagnostic", rows.Select((s, n) =>
+                            new DiscTrack(n + 1, 0, (int)Math.Round(75 * s.Seconds))).ToArray());
+                        rip = new DiscRip("D:", cd, @"C:\Music", "FLAC");
+                        rip.Album.Common = draft.Common;
+                        rip.Album.Cover = rows[0].Cover;
+                        rip.Album.Selected = draft.Selected;
+                        for (int j = 0; j < rows.Length; j++)
+                        {
+                            rip.Album.Rows[j].Fields = draft.Rows[j].Fields;
+                            rip.Album.Rows[j]["Display title"] = rows[j].Title;
+                        }
+                        page = "Rip";
+                        Render();
+                        Capture("Rip");
+                        Button RipControl(string name) => Descendants<Button>(host).Single(b =>
+                            System.Windows.Automation.AutomationProperties.GetName(b) == name);
+                        void ToggleSelection(string name) => RipControl(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        ToggleSelection("Select or clear all tracks");
+                        if (rip.Picks.Length != 0 || RipControl("Start ripping").IsEnabled)
+                            throw new InvalidOperationException("Empty CD selection must disable Start ripping.");
+                        ToggleSelection("Toggle track 1");
+                        if (!rip.Picks.SequenceEqual([0]) || !RipControl("Start ripping").IsEnabled)
+                            throw new InvalidOperationException("Single track selection failed.");
+                        ToggleSelection("Select or clear all tracks");
+                        if (rip.Picks.Length != rows.Length) throw new InvalidOperationException("Select all failed.");
+                        File.AppendAllText(log, "PASS CD selection and Start ripping state\n");
+                        ripProgress = new(Math.Min(3, rows.Length - 1), .49, .32, "Reading");
+                        Render();
+                        Capture("Ripping");
+                        completedRip = (rows[0], rip.Folder);
+                        ripProgress = new(rows.Length, 1, 1, "Rip complete");
+                        Render();
+                        RipComplete(rip);
+                        Capture("RipComplete");
+                        Dismiss();
+                        completedRip = null;
+                        rip = null;
+                        ripProgress = null;
+                        discMessage = "Connect an optical drive and insert an audio CD.";
+                        Render();
+                        Capture("NoDrive");
+                        page = "Home";
+                        Render();
                     }
                     DialogChecks(Capture);
                     SettingsChecks(Capture);

@@ -138,11 +138,14 @@ if (args.Length == 1 && System.IO.Directory.Exists(System.IO.Path.Combine(args[0
 if (Environment.GetEnvironmentVariable("OPACITY_TEST_MB") is string cache)
 {
     var mb = new MusicBrainz(cache);
+    var matches = await mb.Disc("49HHV7Eb8UKF3aQiNmu1GR8vKTY-", default);
+    Check(matches.Any(r => r.MatchedDisc == 1 && r.Count == "6"), "Disc ID query and medium position");
     var release = await mb.Lookup("432056c8-a2b8-48fd-bc01-3b5556763229", default);
     Check(release.Tracks.Length >= 10 && release.Catalog == "TEI-74", "MusicBrainz edition and tracks");
     var results = await mb.Search("", "", release.Barcode, default);
     Check(results.Any(r => r.Id == release.Id), "barcode result");
 }
+DiscChecks.Run(args[0]);
 sealed class TestStatus : IStatus
 {
     public DiscordRPC.RichPresence? Data;
