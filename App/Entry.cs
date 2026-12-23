@@ -80,18 +80,25 @@ internal partial class Shell : Window
             () => Navigate("Home"));
         libraryButton = GlyphButton("Library", "M4,3 H10 L13,6 H22 Q24,6 24,8 V21 Q24,23 22,23 H4 Q2,23 2,21 V5 Q2,3 4,3 Z M8,17 H18",
             () => Navigate("Albums"));
-        settingsButton = IconButton(18, "Settings", () => Navigate("Settings"), 46);
-        var gear = (Image)settingsButton.Content;
-        gear.Width = gear.Height = 26;
+        settingsButton = HeaderIcon(18, "Settings", () => Navigate("Settings"));
         backButton = HistoryButton(false);
         forwardButton = HistoryButton(true);
         InitHeader();
         Loaded += (_, _) => Start();
         Closed += (_, _) => player.Dispose();
     }
+    static Button HeaderIcon(int id, string label, Action action)
+    {
+        var button = IconButton(id, label, action, 46);
+        var image = (Image)button.Content;
+        image.Width = image.Height = 26;
+        StyleToggle(button, false);
+        return button;
+    }
     void InitHeader()
     {
-        var left = H(homeButton, Gap(4), libraryButton, Gap(4), settingsButton);
+        var rip = HeaderIcon(16, "Rip CD", () => Info("CD ripping is planned for the next build."));
+        var left = H(homeButton, Gap(4), libraryButton, Gap(4), settingsButton, Gap(4), rip);
         left.Margin = new Thickness(18, 0, 18, 0);
         Place(header, left);
 
@@ -119,17 +126,16 @@ internal partial class Shell : Window
         Place(middle, box, 0, 3);
         Place(header, middle, 0, 1);
 
-        var rip = ActionButton("Rip CD", () => Info("CD ripping is planned for the next build."), id: 16);
         var minimize = CaptionButton("Minimize", "M2,9 H16", () => WindowState = WindowState.Minimized);
         var maximize = CaptionButton("Maximize", "M2,2 H16 V16 H2 Z",
             () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
         var close = CaptionButton("Close", "M2,2 L16,16 M16,2 L2,16", Close, close: true);
-        var right = H(rip, Gap(18), minimize, maximize, close);
+        var right = H(minimize, maximize, close);
         right.Margin = new Thickness(20, 0, 0, 0);
         Place(header, right, 0, 2);
 
-        foreach (var element in new FrameworkElement[] { homeButton, libraryButton, settingsButton,
-            backButton, forwardButton, box, rip, minimize, maximize, close })
+        foreach (var element in new FrameworkElement[] { homeButton, libraryButton, settingsButton, rip,
+            backButton, forwardButton, box, minimize, maximize, close })
             WindowChrome.SetIsHitTestVisibleInChrome(element, true);
 
         // Preserve the resize edges in a restored window. When maximized, the
