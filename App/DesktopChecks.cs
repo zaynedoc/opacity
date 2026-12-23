@@ -158,13 +158,24 @@ internal partial class Shell
                 var grip = Descendants<Border>(container).Single(b => b.Name == "ReorderGrip");
                 return grip.TranslatePoint(new Point(grip.ActualWidth / 2, grip.ActualHeight / 2), view);
             }
+            static int HighlightedIndex(SongList view)
+            {
+                var mark = Descendants<Border>(view).SingleOrDefault(b => b.Name == "DragSourceHighlight");
+                return mark == null ? -1 : view.ItemContainerGenerator.IndexFromContainer(ItemsControl.ContainerFromElement(view, mark));
+            }
             void DragHandle(int from, int to)
             {
                 var view = VisibleList();
                 var end = Handle(view, to);
+                var grip = Descendants<Border>(view).First(b => b.Name == "ReorderGrip");
+                Check(grip.Cursor == HandCursors.Grab && !view.ForceCursor, "open hand over grip");
                 Check(view.Arm(Handle(view, from), out var onButton) && !onButton, "grip captures row " + from);
+                Check(view.ForceCursor && view.Cursor == HandCursors.Grabbing && HighlightedIndex(view) == from,
+                    "closed hand and immediate source highlight");
                 view.Indicate(end);
+                Check(HighlightedIndex(view) == from, "highlight stays on grabbed song");
                 view.DropAt(end);
+                Check(!view.ForceCursor && HighlightedIndex(view) == -1, "drop clears grab feedback");
                 UpdateLayout();
             }
             DragHandle(0, 2);
@@ -175,6 +186,7 @@ internal partial class Shell
             q.Arm(Handle(q, 0), out _);
             q.Indicate(Handle(q, 1));
             q.CancelDrag();
+            Check(!q.ForceCursor && HighlightedIndex(q) == -1, "cancel clears grab feedback");
             q.DropAt(Handle(q, 1));
             Check(queue.SequenceEqual(before), "cancel leaves order unchanged");
             if (songs.Count >= 80)
@@ -184,6 +196,14 @@ internal partial class Shell
                 UpdateLayout();
                 q = VisibleList();
                 var scroll = Descendants<ScrollViewer>(q).First();
+                q.Arm(Handle(q, 0), out _);
+                scroll.ScrollToVerticalOffset(88 * 49);
+                UpdateLayout();
+                Check(HighlightedIndex(q) == -1, "recycled rows do not inherit source highlight");
+                scroll.ScrollToTop();
+                UpdateLayout();
+                Check(HighlightedIndex(q) == 0, "source highlight returns after scrolling");
+                q.CancelDrag();
                 scroll.ScrollToVerticalOffset(88 * 49);
                 UpdateLayout();
                 var moved = queue[50];

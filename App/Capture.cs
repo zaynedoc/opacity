@@ -85,6 +85,16 @@ internal partial class Shell
                         }
                         Navigate(name, name == "Album" ? (en.FirstOrDefault() ?? song).AlbumKey : name == "Artists" ? (en.FirstOrDefault() ?? song).AlbumArtist : "");
                         Capture(name);
+                        if (name == "Queue" && width == 1000 && queue.Count >= 3)
+                        {
+                            var list = Descendants<SongList>(host).Single();
+                            if (list.Arm(new Point(18, 44), out _))
+                            {
+                                list.Indicate(new Point(18, 220));
+                                Capture("Dragging");
+                                list.CancelDrag();
+                            }
+                        }
                     }
                     if (en.Length > 0)
                     {

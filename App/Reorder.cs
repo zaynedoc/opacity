@@ -7,7 +7,7 @@ internal sealed partial class SongList
     int sourceIndex = -1, destinationIndex = -1;
     double pressY;
     bool dragging;
-    Border? insertion;
+    Border? insertion, highlight;
     DispatcherTimer? edgeScroll;
 
     internal void EnableReorder(Action<int, int> move)
@@ -45,7 +45,7 @@ internal sealed partial class SongList
             if (!dragging && Math.Abs(point.Y - pressY) < SystemParameters.MinimumVerticalDragDistance) return;
             if (!IsMouseCaptured && !CaptureMouse()) { CancelDrag(); return; }
             dragging = true;
-            Cursor = Cursors.SizeNS;
+            BeginGrab();
             edgeScroll.Start();
             Indicate(point);
             e.Handled = true;
@@ -64,8 +64,8 @@ internal sealed partial class SongList
 
     internal bool Arm(Point point, out bool onButton)
     {
+        if (sourceIndex >= 0) CancelDrag();
         onButton = false;
-        sourceIndex = -1;
         bool onGrip = false;
         var node = InputHitTest(point) as DependencyObject;
         while (node != null && node != this)
@@ -80,11 +80,36 @@ internal sealed partial class SongList
             {
                 sourceIndex = ItemContainerGenerator.IndexFromContainer(row);
                 pressY = point.Y;
+                if (!onButton && sourceIndex >= 0) BeginGrab();
                 return sourceIndex >= 0;
             }
             node = VisualTreeHelper.GetParent(node);
         }
         return false;
+    }
+
+    void BeginGrab()
+    {
+        if (highlight != null) return;
+        Cursor = HandCursors.Grabbing;
+        ForceCursor = true;
+        highlight = new Border
+        {
+            Name = "DragSourceHighlight", IsHitTestVisible = false,
+            Background = BrushOf("#303F83DF"), BorderBrush = BrushOf("#9989B6FF"),
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8)
+        };
+        if (ItemContainerGenerator.ContainerFromIndex(sourceIndex) is ListBoxItem { Content: Grid grid })
+            HighlightSource(grid);
+    }
+
+    // A scrolled-off source can return in a new, recycled container.
+    void HighlightSource(Grid grid)
+    {
+        if (highlight == null) return;
+        if (highlight.Parent is Grid previous) previous.Children.Remove(highlight);
+        Grid.SetColumnSpan(highlight, Math.Max(1, grid.ColumnDefinitions.Count));
+        grid.Children.Add(highlight);
     }
 
     ScrollViewer? Viewport => GetTemplateChild("PART_ScrollViewer") as ScrollViewer
@@ -137,6 +162,9 @@ internal sealed partial class SongList
         ClearIndicator();
         dragging = false;
         sourceIndex = -1;
+        if (highlight?.Parent is Grid grid) grid.Children.Remove(highlight);
+        highlight = null;
+        ClearValue(ForceCursorProperty);
         ClearValue(CursorProperty);
         if (IsMouseCaptured) ReleaseMouseCapture();
     }
@@ -156,7 +184,7 @@ internal partial class Shell
     {
         var grip = Box(I(36), "#00000000", 0);
         grip.Name = "ReorderGrip";
-        grip.Cursor = Cursors.SizeNS;
+        grip.Cursor = HandCursors.Grab;
         grip.ToolTip = "Drag to reorder";
         return grip;
     }

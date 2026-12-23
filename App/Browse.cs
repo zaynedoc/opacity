@@ -25,6 +25,7 @@ internal sealed partial class SongList : ListBox
         row.BorderThickness = new Thickness(0);
         row.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         row.Content = build((int)item);
+        if ((int)item == sourceIndex && row.Content is Grid grid) HighlightSource(grid);
     }
 }
 internal sealed class TrackLine(string id, Button target, TextBlock title) : Grid
