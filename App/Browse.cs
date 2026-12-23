@@ -37,7 +37,10 @@ internal partial class Shell {
     static FrameworkElement FillBelow(UIElement top,UIElement body,int gap=22){
         var g=Rows("a","*");Place(g,Pad(top,0,0,0,gap));Place(g,body,1);return g;
     }
-    static string Len(IEnumerable<Song> items)=>Clock(items.Sum(s=>s.Seconds));
+    static string Len(IEnumerable<Song> items){
+        var span=TimeSpan.FromSeconds(items.Sum(s=>s.Seconds));
+        return span.TotalHours>=1?$"{(int)span.TotalHours}:{span.Minutes:00}:{span.Seconds:00}":Clock(span.TotalSeconds);
+    }
     static IOrderedEnumerable<Song> InOrder(IEnumerable<Song> list)=>list.OrderBy(s=>s.Disc).ThenBy(s=>s.Number).ThenBy(s=>s.Title);
     Song[] AlbumSongs(string key)=>InOrder(songs.Where(x=>x.AlbumKey==key)).ToArray();
     static IEnumerable<Song> Albums(IEnumerable<Song> source)=>source.GroupBy(x=>x.AlbumKey).Select(g=>g.OrderBy(s=>s.Missing).ThenBy(s=>s.Disc).ThenBy(s=>s.Number).First());

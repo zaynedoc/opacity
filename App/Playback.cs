@@ -78,6 +78,7 @@ internal partial class Shell {
         player.MediaFailed+=(_,e)=>Dispatch(()=>{if(active!=null)Error(e.ErrorMessage);});
         player.MediaEnded+=(_,_)=>{var item=active;Dispatch(()=>{if(active!=null&&active==item&&queue.Count==0)End();});};
         PreviewKeyDown+=(_,e)=>{
+            if(overlay!=null){if(e.Key==Key.Escape){Dismiss();e.Handled=true;}return;}
             if(e.OriginalSource is TextBox)return;
             if(e.Key==Key.Space||e.Key==Key.MediaPlayPause){Toggle();e.Handled=true;}
             else if(e.Key==Key.MediaNextTrack)Next();

@@ -20,6 +20,19 @@ if(args.Length>1){
         Check(lib.Load().Sum(x=>x.Plays)==9833,"preserve on failure");
     }
 }
+var temp=System.IO.Directory.CreateTempSubdirectory("opacity-tests-").FullName;
+var store=new Library(temp);
+store.Put("wmpLists",new Dictionary<string,string[]>{{"Source",["a","b","b"]}});
+var set=Mix.Read(store);
+var mix=set.Single();
+mix.Append(["b","c","c"],false);
+Check(string.Join(",",mix.Keys)=="a,b,b,c","skip duplicates and retain original duplicates");
+mix.Append(["b","c"],true);mix.Move(0,4);mix.Description="Playlist notes";mix.Cover="favorite.png";mix.Name="Retitled";
+store.Put("mixes",set);
+var queue=mix.Keys.ToList();queue.Clear();
+store.Put("wmpLists",new Dictionary<string,string[]>{{"Source",["updated"]}});
+mix=Mix.Read(new Library(temp)).Single();
+Check(string.Join(",",mix.Keys)=="b,b,c,b,a,c"&&mix.Name=="Retitled"&&mix.Cover=="favorite.png"&&mix.Description=="Playlist notes","queue independence, keep duplicates, edits after refresh and restart");
 var half=new Listen();half.Seek(2);half.Sample(3);half.Sample(4);
 Check(half.Finish(4,true)&&!half.Finish(4,true),"50% once");
 var less=new Listen();less.Seek(2.1);less.Sample(4);
