@@ -350,6 +350,10 @@ internal partial class Shell
                 Navigate("Playlists", test.Name);
                 Check(test.Recent == 0, "browsing a playlist leaves Recents unchanged");
                 UpdateLayout();
+                var controls = (StackPanel)Descendants<Button>(host).Single(b => b.ToolTip as string == "Playlist options").Parent;
+                var labels = controls.Children.OfType<Button>().Take(3).Select(System.Windows.Automation.AutomationProperties.GetName);
+                Check(labels.SequenceEqual(["Play all", "Shuffle", "Add songs"]) &&
+                    controls.ActualWidth >= controls.DesiredSize.Width - 1, "playlist Shuffle beside Play all");
                 DragHandle(2, 0);
                 Check(Mix.Read(db).Single(m => m.Name == test.Name).Keys.SequenceEqual(new[] { before[2].Id, before[0].Id, before[1].Id }),
                     "playlist order persisted");

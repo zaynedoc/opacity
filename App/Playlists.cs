@@ -114,14 +114,12 @@ internal partial class Shell
         var small = BodyWidth < 1100;
         var top = Cols(small ? "118" : "188", "*");
         Place(top, Center(Btn(Mosaic(m, small ? 100 : 160), () => CoverMenu(m), "Customize playlist", small ? 100 : 160)));
-        var controls = H(ActionButton("Play all", () =>
-        {
-            var available = tracks.Where(x => !x.Missing).ToArray();
-            if (available.Length == 0)
-                Info("Add available tracks to play this list.");
-            else
-                Play(available, playlist: m);
-        }, true), Gap(10), ActionButton("Add songs", () => PickSongs(m)), Gap(18), Btn(T("Rename", 18), () => Rename(m)), Gap(9), IconButton(37, "Playlist options", () => CoverMenu(m)));
+        var play = ActionButton("Play all", () => PlayCollection(tracks, false, m), true);
+        var random = ActionButton("Shuffle", () => PlayCollection(tracks, true, m), id: 1);
+        var add = ActionButton("Add songs", () => PickSongs(m));
+        if (small) play.Padding = random.Padding = add.Padding = new Thickness(10, 0, 10, 0);
+        var controls = H(play, Gap(10), random, Gap(10), add, Gap(18),
+            Btn(T("Rename", 18), () => Rename(m)), Gap(9), IconButton(37, "Playlist options", () => CoverMenu(m)));
         var intro = V(T(m.Name, small ? 26 : 36, 700), Space(7), T($"{tracks.Length} tracks   ·   {Len(tracks)}" + (m.Description == "" ? "" : "   ·   " + m.Description), 17, 400, Muted), Space(small ? 6 : 15), controls);
         intro.VerticalAlignment = VerticalAlignment.Center;
         Place(top, intro, 0, 1);
@@ -277,7 +275,7 @@ internal partial class Shell
     }
     partial void DialogChecks(Action<string> capture)
     {
-        Navigate("Playlists");
+        Navigate("Playlists", Environment.GetEnvironmentVariable("OPACITY_CAPTURE_PLAYLIST") ?? "");
         capture("Playlists");
         NewPlaylist([]);
         capture("New");

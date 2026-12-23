@@ -26,6 +26,27 @@ internal partial class Shell
                 mixes.Add(mix);
                 try
                 {
+                    void ClickPlaylistAction(string name)
+                    {
+                        UpdateLayout();
+                        var button = Descendants<Button>(host).Single(b => b.ToolTip == null &&
+                            System.Windows.Automation.AutomationProperties.GetName(b) == name);
+                        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+                    }
+                    mix.Keys.AddRange(["unavailable", items[0].Id]);
+                    var saved = mix.Keys.ToArray();
+                    Navigate("Playlists", mix.Name);
+                    ClickPlaylistAction("Shuffle");
+                    await WaitFor(() => Playing && mix.Recent > 0, "Playlist shuffle did not start or update Recents.");
+                    var shuffled = queue.Prepend(song).ToArray();
+                    if (!shuffle || !repeat || playingMix != mix || past.Count != 0 || shuffled.Length != 3 ||
+                        shuffled.Count(s => s == items[0]) != 2 || !shuffled.Contains(items[1]) ||
+                        shuffled.SequenceEqual([items[0], items[1], items[0]]) || !mix.Keys.SequenceEqual(saved))
+                        throw new InvalidOperationException("Shuffle lost entries, changed the saved order or included missing tracks.");
+                    ClickPlaylistAction("Play all");
+                    if (shuffle || playingMix != mix || song != items[0] || !queue.SequenceEqual([items[1], items[0]]))
+                        throw new InvalidOperationException("Play all did not restore playlist order.");
+
                     long secondPlays = items[1].Local;
                     Play([new Song { Missing = true }, items[0], items[1]], 2, mix);
                     await WaitFor(() => items[1].Local > secondPlays, "Playlist did not complete its last song.");
@@ -40,7 +61,7 @@ internal partial class Shell
                     mixes.Remove(mix);
                     db.Put("mixes", mixes);
                 }
-                PlayAlbum([items[0], new Song { Missing = true }, items[1]], true);
+                PlayCollection([items[0], new Song { Missing = true }, items[1]], true);
                 await Task.Delay(400);
                 if (!Playing || !shuffle || !repeat || song != items[1] || !queue.SequenceEqual([items[0]]) || past.Count != 0)
                     throw new InvalidOperationException("Shuffle did not start the full available album.");
@@ -51,7 +72,7 @@ internal partial class Shell
                 Previous();
                 if (song != items[0] || NextInList != items[1])
                     throw new InvalidOperationException("Previous did not wrap to the last song.");
-                PlayAlbum(items, false);
+                PlayCollection(items, false);
                 if (shuffle || song != items[0] || !queue.SequenceEqual([items[1]]))
                     throw new InvalidOperationException("Play album did not restore track order.");
                 Play([items[0], items[0], items[1]]);
@@ -70,7 +91,7 @@ internal partial class Shell
                 if (!kept || !reordered || NextInList != song) throw new InvalidOperationException("Queue edit during repeat failed.");
 
                 long first = items[0].Local, second = items[1].Local;
-                PlayAlbum(items, false);
+                PlayCollection(items, false);
                 await WaitFor(() => items[0].Local > first, "First album song did not complete.");
                 if (song != items[1] || NextInList != items[0]) throw new InvalidOperationException("Repeat skipped the second song.");
                 await WaitFor(() => items[1].Local > second, "Second album song did not complete.");
@@ -81,7 +102,7 @@ internal partial class Shell
                 ChangeQueue();
                 await WaitFor(() => active == null, "Repeat off did not stop after the last track.");
                 if (items[1].Local != second + 2 || song != items[1]) throw new InvalidOperationException("Incorrect last completion.");
-                File.WriteAllText(log, "PASS playlist wrap, shuffled queue jump, Previous, reorder, clear, two album passes and stop with repeat off.");
+                File.WriteAllText(log, "PASS playlist Shuffle, Play all, duplicate and missing entries, playlist wrap, shuffled queue jump, Previous, reorder, clear, two album passes and stop with repeat off.");
             }
             catch (Exception ex) { File.WriteAllText(log, ex.ToString()); }
             Close();

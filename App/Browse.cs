@@ -311,8 +311,8 @@ internal partial class Shell
             return Empty();
         var a = items[0];
         var cover = Math.Min(434, Math.Floor(BodyWidth * .32) - 18);
-        var play = ActionButton("Play album", () => PlayAlbum(items, false), true);
-        var random = ActionButton("Shuffle", () => PlayAlbum(items, true), id: 1);
+        var play = ActionButton("Play album", () => PlayCollection(items, false), true);
+        var random = ActionButton("Shuffle", () => PlayCollection(items, true), id: 1);
         var add = ActionButton("Add to playlist", () => AddToList(items));
         play.Padding = random.Padding = add.Padding = new Thickness(8, 0, 8, 0);
         bool compact = cover < 370;

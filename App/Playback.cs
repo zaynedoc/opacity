@@ -277,30 +277,34 @@ internal partial class Shell
         }
         Place(host, view);
     }
-    void PlayAlbum(Song[] tracks, bool shuffled)
+    void PlayCollection(Song[] tracks, bool shuffled, Mix? playlist = null)
     {
         var available = tracks.Where(s => !s.Missing && File.Exists(s.Path)).ToArray();
         if (available.Length == 0)
         {
-            Info("No tracks are available. Reconnect the drive or refresh the library.");
+            Info(playlist != null ? "Add available tracks to play this list." :
+                "No tracks are available. Reconnect the drive or refresh the library.");
             return;
         }
         shuffle = shuffled;
         if (!shuffled)
         {
-            Play(available);
+            Play(available, playlist: playlist);
             return;
         }
         // Include track one in the draw and keep the original order for Shuffle off.
         var order = available.ToArray();
         Random.Shared.Shuffle(order);
-        if (order.Length > 1 && order.SequenceEqual(available))
-            (order[0], order[1]) = (order[1], order[0]);
+        if (order.SequenceEqual(available))
+        {
+            int other = Array.FindIndex(order, track => track != order[0]);
+            if (other > 0) (order[0], order[other]) = (order[other], order[0]);
+        }
         unshuffled = available.ToList();
         past.Clear();
         queue = order.Skip(1).ToList();
-        playingMix = null;
-        pendingPlaylistStart = false;
+        playingMix = playlist;
+        pendingPlaylistStart = playlist != null;
         Open(order[0]);
     }
     void Play(IEnumerable<Song> source, int index = 0, Mix? playlist = null)
