@@ -106,6 +106,48 @@ internal static class Ui
         };
         return b;
     }
+    static readonly Dictionary<BitmapSource, ImageBrush> iconMasks = new();
+
+    // Both Shuffle exports have 78% opacity baked in. Normalize once per icon
+    // so only the toggle state controls brightness, preserving antialiased edges.
+    static ImageBrush IconMask(BitmapSource source)
+    {
+        if (iconMasks.TryGetValue(source, out var mask)) return mask;
+        var original = source;
+        int width = source.PixelWidth, height = source.PixelHeight;
+        var pixels = new byte[width * height * 4];
+        new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, width * 4, 0);
+        int peak = 0;
+        for (int i = 3; i < pixels.Length; i += 4) peak = Math.Max(peak, (int)pixels[i]);
+        if (peak is > 0 and < 255)
+        {
+            for (int i = 3; i < pixels.Length; i += 4)
+                pixels[i] = (byte)((pixels[i] * 255 + peak / 2) / peak);
+            source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+        }
+        mask = new ImageBrush(source);
+        mask.Freeze();
+        return iconMasks[original] = mask;
+    }
+
+    public static Border MaskedIcon(Image icon) => new()
+    {
+        Width = icon.Width, Height = icon.Height,
+        OpacityMask = IconMask((BitmapSource)icon.Source),
+        RenderTransformOrigin = icon.RenderTransformOrigin,
+        RenderTransform = icon.RenderTransform
+    };
+    public static void StyleToggle(Button button, bool active)
+    {
+        if (button.Content is Image icon)
+        {
+            var glyph = MaskedIcon(icon);
+            glyph.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Foreground") { Source = button });
+            button.Content = glyph;
+        }
+        button.Style = (Style)Application.Current.FindResource(active ? "IconActive" : "IconAction");
+    }
+
     public static Button IconButton(int id, string tip, Action a, double w = 44)
     {
         // The exported previous arrow has a disabled opacity baked into the artwork.
@@ -119,12 +161,24 @@ internal static class Ui
         button.HorizontalContentAlignment = HorizontalAlignment.Center;
         if (id == 30)
             button.Style = (Style)Application.Current.FindResource("RoundButton");
+        else if (id is 21 or 25 or 37) // dialog close, browse albums, overflow menus
+            StyleToggle(button, false);
+        else if (id is 26 or 27) // available navigation arrows are bright
+            StyleToggle(button, true);
         return button;
     }
     public static Button ActionButton(string text, Action a, bool white = false, int id = 0)
     {
         var label = T(text, 18, white ? 600 : 400, white ? Bg : Ink);
-        var b = Btn(id == 0 ? label : H(I(id), Gap(9), label), a, null, 45, surface: true);
+        UIElement content = label;
+        if (id != 0)
+        {
+            var glyph = MaskedIcon(I(id));
+            glyph.Style = (Style)Application.Current.FindResource("ActionGlyph");
+            content = H(glyph, Gap(9), label);
+        }
+        var b = Btn(content, a, null, 45, surface: true);
+        System.Windows.Automation.AutomationProperties.SetName(b, text);
         b.Padding = new Thickness(id == 0 ? 19 : 15, 0, id == 0 ? 19 : 15, 0);
         b.HorizontalContentAlignment = HorizontalAlignment.Center;
         b.BorderBrush = BrushOf(white ? Ink : Line);

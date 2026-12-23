@@ -106,6 +106,8 @@ internal partial class Shell
             stack.Children.Add(sources);
         stack.Children.Add(V(Heading("Appearance"), Group(
             Setting("Theme", theme),
+            Setting("Home layout", ActionButton("Edit layout", () => LayoutMenu(Invoker!).IsOpen = true),
+                string.Join("   ·   ", rankingOrder.Select(kind => "Top " + kind)), 90),
             Setting("Interface size", ScaleControls(), "Use Ctrl + or Ctrl − to zoom. Ctrl 0 resets to 75%.", 90),
             Setting("Scroll speed", ScrollSpeedControls(), $"100% uses Windows wheel speed. Reset returns to {DefaultScrollSpeed}%.", 90)),
             Heading("Discord Rich Presence"), settings, Heading("Library data"), data));
@@ -113,6 +115,20 @@ internal partial class Shell
             stack.Children.Add(sources);
         view = Scroll(stack);
     }
+    ContextMenu LayoutMenu(Button anchor)
+    {
+        void Apply(string[] order)
+        {
+            rankingOrder = order;
+            db.Put("ranks", order);
+            Navigate("Home");
+        }
+        var choices = rankingOrder.Select(kind => ("Show Top " + kind + " first",
+            (Action)(() => Apply(rankingOrder.OrderBy(x => x != kind).ToArray())))).ToList();
+        choices.Add(("Reset layout", () => Apply(["Artists", "Albums", "Tracks"])));
+        return BuildMenu(anchor, choices.ToArray());
+    }
+
     void DiscordDialog() => Prompt("Discord application ID", "Application ID", Diagnostic ? "" : assets.ApplicationId, "Enter the numeric ID from Discord", "Save", text =>
     {
         presence.Dispose();

@@ -91,6 +91,11 @@ internal partial class Shell
             FontSize = 18 * scalePercent / 100d
         };
         m.PreviewMouseWheel += ScrollWheel;
+        if (anchor != null && anchor.Style == Application.Current.FindResource("IconAction"))
+        {
+            m.Opened += (_, _) => StyleToggle(anchor, true);
+            m.Closed += (_, _) => StyleToggle(anchor, false);
+        }
         foreach (var (label, action) in actions)
         {
             var mi = new MenuItem { Header = label };
@@ -100,50 +105,13 @@ internal partial class Shell
         return m;
     }
     void Menu(params (string label, Action command)[] actions) => BuildMenu(Invoker, actions).IsOpen = true;
-    const double MutedIconOpacity = .4;
-    static readonly Dictionary<BitmapSource, ImageBrush> transportMasks = new();
-
-    // Both Shuffle exports have 78% opacity baked in. Normalize once per icon
-    // so only the toggle state controls brightness, preserving antialiased edges.
-    static ImageBrush TransportMask(BitmapSource source)
-    {
-        if (transportMasks.TryGetValue(source, out var mask)) return mask;
-        var original = source;
-        int width = source.PixelWidth, height = source.PixelHeight;
-        var pixels = new byte[width * height * 4];
-        new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, width * 4, 0);
-        int peak = 0;
-        for (int i = 3; i < pixels.Length; i += 4) peak = Math.Max(peak, (int)pixels[i]);
-        if (peak is > 0 and < 255)
-        {
-            for (int i = 3; i < pixels.Length; i += 4)
-                pixels[i] = (byte)((pixels[i] * 255 + peak / 2) / peak);
-            source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
-        }
-        mask = new ImageBrush(source);
-        mask.Freeze();
-        return transportMasks[original] = mask;
-    }
-
-    static void StyleToggle(Button button, bool active)
-    {
-        if (button.Content is Image { Source: BitmapSource source } icon)
-            button.Content = new Border
-            {
-                Width = icon.Width, Height = icon.Height,
-                OpacityMask = TransportMask(source)
-            };
-        var glyph = (Border)button.Content;
-        glyph.Background = active ? Brushes.White : BrushOf(Ink);
-        button.Opacity = active ? 1 : MutedIconOpacity;
-    }
     static Button Link(string label, Action action)
     {
         var t = T(label, 17);
         t.TextDecorations = TextDecorations.Underline;
         return Btn(t, action, label, 32);
     }
-    Grid Meter(bool volume, bool large = false)
+    Grid Meter(bool volume, bool large = false, Button? speaker = null)
     {
         var bar = new Grid { Height = large ? 20 : 14, Background = Brushes.Transparent, Cursor = Cursors.Hand };
         if (volume)
@@ -168,6 +136,7 @@ internal partial class Shell
             double v = Math.Clamp(e.GetPosition(bar).X / Math.Max(1, bar.ActualWidth), 0, 1);
             if (volume)
             {
+                if (player.IsMuted && speaker != null) StyleToggle(speaker, true);
                 player.IsMuted = false;
                 player.Volume = v;
             }
@@ -201,26 +170,20 @@ internal partial class Shell
         int d = big ? (BodyWidth < 1050 ? 16 : 29) : 11;
         return Center(H(mix, Gap(d), prev, Gap(d), toggle, Gap(d), next, Gap(d), loop));
     }
-    ContextMenu PlaybackMenu(Button anchor)
-    {
-        var menu = BuildMenu(anchor,
+    ContextMenu PlaybackMenu(Button anchor) => BuildMenu(anchor,
             ("Add music folder…", ChooseMusic),
             ("Return home", () => Navigate("Home")),
             ("Clear upcoming tracks", () => { queue.Clear(); ChangeQueue(); }),
             ("Reset volume to 35%", () => { player.Volume = .35; db.Put("volume", .35); player.IsMuted = false; RefreshPlayer(); }));
-        menu.Opened += (_, _) => StyleToggle(anchor, true);
-        menu.Closed += (_, _) => StyleToggle(anchor, false);
-        return menu;
-    }
     StackPanel Volume()
     {
         var options = IconButton(22, "Playback options", () => PlaybackMenu(Invoker!).IsOpen = true);
         StyleToggle(options, false);
         var mute = IconButton(23, "Mute", () => { player.IsMuted = !player.IsMuted; RefreshPlayer(); });
-        mute.Opacity = player.IsMuted ? MutedIconOpacity : 1;
+        StyleToggle(mute, !player.IsMuted);
         var show = IconButton(24, "Up next", () => Navigate(page == "Queue" ? "Now" : "Queue"));
         StyleToggle(show, page == "Queue" && song != null);
-        return H(options, mute, Meter(true), Gap(14), show);
+        return H(options, mute, Meter(true, speaker: mute), Gap(14), show);
     }
     FrameworkElement Mini()
     {

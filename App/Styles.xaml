@@ -61,6 +61,68 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- One contrast rule for navigation, player toggles and menu glyphs. -->
+    <Style x:Key="IconAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Opacity" Value=".4"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Opacity" Value="1"/>
+                <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Opacity" Value="1"/>
+                <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value=".4"/>
+                <Setter Property="Foreground" Value="#F4F5F8"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="IconActive" TargetType="Button" BasedOn="{StaticResource IconAction}">
+        <Setter Property="Opacity" Value="1"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style x:Key="WindowAction" TargetType="Button" BasedOn="{StaticResource IconAction}">
+        <Setter Property="Cursor" Value="Arrow"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#14FFFFFF"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="#24FFFFFF"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="WindowClose" TargetType="Button" BasedOn="{StaticResource WindowAction}">
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#E81123"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="#B50D1B"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="ActionGlyph" TargetType="Border">
+        <Setter Property="Background" Value="#F4F5F8"/>
+        <Setter Property="Opacity" Value=".4"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                <Setter Property="Background" Value="White"/>
+                <Setter Property="Opacity" Value="1"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
     <Style x:Key="RoundButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="FocusVisualStyle" Value="{StaticResource RoundFocus}"/>
         <Setter Property="Template">

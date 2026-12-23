@@ -37,22 +37,14 @@ internal partial class Shell : Window
     readonly Player player = new();
     const double ContentWidth = 1600;
     readonly Grid host = new() { MaxWidth = ContentWidth, Margin = new Thickness(42, 28, 42, 26) };
-    readonly Grid frame = Rows("84", "*");
+    const double HeaderHeight = 60;
+    readonly Grid frame = Rows("a", "*");
     readonly WindowChrome chrome = new() { GlassFrameThickness = new Thickness(0), ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = false, CornerRadius = new CornerRadius(0) };
     readonly Button backButton, forwardButton;
-    readonly System.Windows.Shapes.Path homeIcon = new()
-    {
-        Data = Geometry.Parse("M2,11.5 L12,3 Q13,2.2 14,3 L24,11.5 M5,9 V21 Q5,23 7,23 H10 V15 H16 V23 H19 Q21,23 21,21 V9"),
-        Width = 26,
-        Height = 26,
-        Stroke = BrushOf(Ink),
-        StrokeThickness = 2,
-        StrokeStartLineCap = PenLineCap.Round,
-        StrokeEndLineCap = PenLineCap.Round,
-        StrokeLineJoin = PenLineJoin.Round
-    };
+    readonly Button homeButton, libraryButton, settingsButton;
     readonly TextBox search = Field("");
-    readonly Grid header = new() { Height = 84 };
+    readonly Border searchIcon = MaskedIcon(I(15));
+    readonly Grid header = Cols("a", "*", "a");
     readonly string[] args;
     public Shell(string[] a)
     {
@@ -70,6 +62,7 @@ internal partial class Shell : Window
         Icon = Resource("Mark");
         UseLayoutRounding = true;
         WindowChrome.SetWindowChrome(this, chrome);
+        header.Height = HeaderHeight;
         SetScale(db.Get("uiScale", DefaultScale), save: false);
         Place(frame, header);
         Place(frame, host, 1);
@@ -83,6 +76,13 @@ internal partial class Shell : Window
             Opacity = 0;
             ShowActivated = false;
         }
+        homeButton = GlyphButton("Home", "M2,11.5 L12,3 Q13,2.2 14,3 L24,11.5 M5,9 V21 Q5,23 7,23 H10 V15 H16 V23 H19 Q21,23 21,21 V9",
+            () => Navigate("Home"));
+        libraryButton = GlyphButton("Library", "M4,3 H10 L13,6 H22 Q24,6 24,8 V21 Q24,23 22,23 H4 Q2,23 2,21 V5 Q2,3 4,3 Z M8,17 H18",
+            () => Navigate("Albums"));
+        settingsButton = IconButton(18, "Settings", () => Navigate("Settings"), 46);
+        var gear = (Image)settingsButton.Content;
+        gear.Width = gear.Height = 26;
         backButton = HistoryButton(false);
         forwardButton = HistoryButton(true);
         InitHeader();
@@ -91,55 +91,78 @@ internal partial class Shell : Window
     }
     void InitHeader()
     {
-        var home = Btn(homeIcon, () => Navigate("Home"), "Home", 44, 44);
-        home.HorizontalContentAlignment = HorizontalAlignment.Center;
-        var library = Btn(H(I(14), Gap(8), T("Library", 18, 500)), () => Navigate("Albums"), "Library", 42, surface: true);
-        library.Padding = new Thickness(13, 0, 13, 0);
-        var left = H(backButton, forwardButton, home, Pad(Box(null, "#343740", 0, 2, 22), 7, 0), library);
-        left.HorizontalAlignment = HorizontalAlignment.Left;
-        left.Margin = new Thickness(22, 0, 0, 0);
-        var right = H(ActionButton("Rip CD", () => Info("CD ripping is planned for the next build."), false, 16),
-           Pad(ActionButton("Edit Layout", () => LayoutMenu(), false, 17), 12, 0, 6, 0), IconButton(18, "Settings", () => Navigate("Settings"), 48),
-           Gap(20), IconButton(19, "Minimize", () => WindowState = WindowState.Minimized, 46),
-           IconButton(20, "Maximize or restore", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, 46),
-           IconButton(21, "Close", Close, 46));
-        right.HorizontalAlignment = HorizontalAlignment.Right;
-        right.Margin = new Thickness(0, 0, 6, 0);
+        var left = H(homeButton, Gap(4), libraryButton, Gap(4), settingsButton);
+        left.Margin = new Thickness(18, 0, 18, 0);
+        Place(header, left);
+
         var shell = Cols("40", "*");
-        Place(shell, I(15));
+        Place(shell, searchIcon);
         Place(shell, search, 0, 1);
         var hint = T("Search library", 18, 400, Muted);
         hint.IsHitTestVisible = false;
         hint.Margin = new Thickness(4, 0, 0, 0);
         Place(shell, hint, 0, 1);
-        var box = Box(shell, "#272B34", 11, 480, 46);
+        var box = Box(shell, "#272B34", 11, height: 46);
         box.Padding = new Thickness(8, 0, 8, 0);
-        box.HorizontalAlignment = HorizontalAlignment.Left;
         box.BorderThickness = new Thickness(1);
         box.BorderBrush = BrushOf(Line);
-        search.GotKeyboardFocus += (_, _) => box.BorderBrush = BrushOf(Accent);
-        search.LostKeyboardFocus += (_, _) => box.BorderBrush = BrushOf(Line);
+        search.GotKeyboardFocus += (_, _) => { box.BorderBrush = BrushOf(Accent); UpdateSearchIcon(); };
+        search.LostKeyboardFocus += (_, _) => { box.BorderBrush = BrushOf(Line); UpdateSearchIcon(); };
         search.TextChanged += (_, _) => { hint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; SearchChanged(); };
-        foreach (var el in new FrameworkElement[] { left, box, right })
+
+        // Only the text field shrinks when the window is narrow or the UI is enlarged.
+        var middle = Cols("a", "a", "12", "*");
+        middle.MaxWidth = 580;
+        middle.VerticalAlignment = VerticalAlignment.Center;
+        Place(middle, backButton);
+        Place(middle, forwardButton, 0, 1);
+        Place(middle, box, 0, 3);
+        Place(header, middle, 0, 1);
+
+        var rip = ActionButton("Rip CD", () => Info("CD ripping is planned for the next build."), id: 16);
+        var minimize = CaptionButton("Minimize", "M2,9 H16", () => WindowState = WindowState.Minimized);
+        var maximize = CaptionButton("Maximize", "M2,2 H16 V16 H2 Z",
+            () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+        var close = CaptionButton("Close", "M2,2 L16,16 M16,2 L2,16", Close, close: true);
+        var right = H(rip, Gap(18), minimize, maximize, close);
+        right.Margin = new Thickness(20, 0, 0, 0);
+        Place(header, right, 0, 2);
+
+        foreach (var element in new FrameworkElement[] { homeButton, libraryButton, settingsButton,
+            backButton, forwardButton, box, rip, minimize, maximize, close })
+            WindowChrome.SetIsHitTestVisibleInChrome(element, true);
+
+        // Preserve the resize edges in a restored window. When maximized, the
+        // upper-right screen pixel belongs to Close.
+        var topEdge = new Border { Background = Brushes.Transparent, Height = 4, VerticalAlignment = VerticalAlignment.Top };
+        var rightEdge = new Border { Background = Brushes.Transparent, Width = 4, HorizontalAlignment = HorizontalAlignment.Right };
+        Place(header, topEdge, 0, 2);
+        Place(header, rightEdge, 0, 2);
+        StateChanged += (_, _) =>
         {
-            WindowChrome.SetIsHitTestVisibleInChrome(el, true);
-            Place(header, el);
-        }
-        void FitSearch(object sender, SizeChangedEventArgs e)
-        {
-            double leftEdge = left.ActualWidth + left.Margin.Left;
-            double rightEdge = header.ActualWidth - right.ActualWidth - right.Margin.Right;
-            double gap = Math.Clamp((rightEdge - leftEdge - 200) / 2, 12, 20);
-            double start = leftEdge + gap;
-            double end = rightEdge - gap;
-            box.Width = Math.Clamp(end - start, 0, 480);
-            hint.Text = box.Width < 188 ? "Search" : "Search library";
-            double x = Math.Max(start, Math.Min((header.ActualWidth - box.Width) / 2, end - box.Width));
-            box.Margin = new Thickness(x, 0, 0, 0);
-        }
-        header.SizeChanged += FitSearch;
-        left.SizeChanged += FitSearch;
-        right.SizeChanged += FitSearch;
+            bool expanded = WindowState == WindowState.Maximized;
+            topEdge.Visibility = rightEdge.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+            ((System.Windows.Shapes.Path)maximize.Content).Data = Geometry.Parse(expanded
+                ? "M2,6 H12 V16 H2 Z M6,6 V2 H16 V12 H12" : "M2,2 H16 V16 H2 Z");
+            string label = expanded ? "Restore" : "Maximize";
+            maximize.ToolTip = label;
+            System.Windows.Automation.AutomationProperties.SetName(maximize, label);
+        };
+    }
+    void UpdateSearchIcon()
+    {
+        bool active = search.IsKeyboardFocusWithin || page is "Search" or "Matches";
+        searchIcon.Background = active ? Brushes.White : BrushOf(Ink);
+        searchIcon.Opacity = active ? 1 : .4;
+    }
+    void UpdateHeader()
+    {
+        backButton.IsEnabled = editing != null || back.Count > 0;
+        forwardButton.IsEnabled = editing == null && forward.Count > 0;
+        StyleToggle(homeButton, page == "Home" && editing == null);
+        StyleToggle(libraryButton, editing != null || page == "Album" || tabs.Contains(page));
+        StyleToggle(settingsButton, page == "Settings" && editing == null);
+        UpdateSearchIcon();
     }
     void Info(string message) => MessageBox.Show(this, message, Title, MessageBoxButton.OK, MessageBoxImage.Information);
 }

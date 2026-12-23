@@ -40,10 +40,20 @@ internal partial class Shell
 
         UpdateLayout();
         Check(!backButton.IsEnabled && !forwardButton.IsEnabled && page == "Home", "initial history disabled");
-        var library = Descendants<Button>(header).Single(b => b.ToolTip as string == "Library");
+        Button HeaderButton(string label) => Descendants<Button>(header).Single(b => b.ToolTip as string == label);
+        var home = HeaderButton("Home");
+        var library = HeaderButton("Library");
+        var settings = HeaderButton("Settings");
+        var close = HeaderButton("Close");
+        var maximize = HeaderButton("Maximize");
+        static bool Active(Button b) => b.Opacity == 1 && b.Foreground is SolidColorBrush brush && brush.Color == Colors.White;
+        Check(Active(home) && library.Opacity == .4 && settings.Opacity == .4 && backButton.Opacity == .4,
+            "Home active and unavailable actions muted");
+        Check(new[] { home, library, settings }.All(b => b.Content is FrameworkElement { Width: 26, Height: 26 }
+            && b.Width == 46 && b.Height == 46), "equal navigation icons and targets");
         Click(library);
         Check(page == "Albums" && Hit(backButton) && !forwardButton.IsEnabled, "Library and clickable Back");
-        Check(Math.Abs(library.Padding.Left - library.Padding.Right) < .01, "Library has equal padding");
+        Check(Active(library) && Active(backButton) && home.Opacity == .4 && settings.Opacity == .4, "Library active and Back available");
         Click(backButton);
         Check(page == "Home" && !backButton.IsEnabled && Hit(forwardButton), "Back and clickable Forward");
         Click(forwardButton);
@@ -61,10 +71,15 @@ internal partial class Shell
         search.Text = query = "Eve";
         typing.Stop();
         Navigate("Search");
-        Navigate("Settings");
+        Check(searchIcon.Opacity == 1 && library.Opacity == .4, "search results highlight search");
+        Click(settings);
+        Check(Active(settings) && home.Opacity == .4 && library.Opacity == .4 && searchIcon.Opacity == .4,
+            "Settings active and search cleared");
+        Check(Descendants<TextBlock>(host).Any(t => t.Text == "Edit layout") &&
+            !Descendants<TextBlock>(header).Any(t => t.Text is "Library" or "Edit layout" or "Edit Layout"),
+            "Edit layout in Settings only");
         Click(backButton);
         Check(page == "Search" && search.Text == "Eve" && forwardButton.IsEnabled, "search restored");
-        var home = Descendants<Button>(header).Single(b => b.ToolTip as string == "Home");
         Click(home);
         Check(page == "Home" && search.Text == "" && !typing.IsEnabled && !forwardButton.IsEnabled,
             "Home clears search and future history");
@@ -80,17 +95,33 @@ internal partial class Shell
         {
             SetScale(percent, save: false);
             UpdateLayout();
-            var left = (FrameworkElement)header.Children[0];
-            var box = (Border)header.Children[1];
-            var right = (FrameworkElement)header.Children[2];
-            var edge = box.TranslatePoint(new Point(box.ActualWidth, 0), header).X;
-            Check(left.TranslatePoint(new Point(left.ActualWidth, 0), header).X < box.TranslatePoint(new Point(), header).X
-                && edge < right.TranslatePoint(new Point(), header).X && search.ActualWidth > 80
-                && Hit(backButton) && Hit(home) && Hit(library), $"minimum-width header at {percent}%");
+            var middle = (Grid)header.Children[1];
+            var box = (Border)middle.Children[2];
+            double X(FrameworkElement element) => element.TranslatePoint(new Point(), header).X;
+            var glyph = (FrameworkElement)close.Content;
+            Point corner = glyph.TranslatePoint(new Point(glyph.ActualWidth, 0), header);
+            Check(X(home) < X(library) && X(library) < X(settings) && X(settings) + settings.ActualWidth < X(backButton)
+                && X(backButton) < X(forwardButton) && X(forwardButton) + forwardButton.ActualWidth < X(box)
+                && X(box) + box.ActualWidth < X((FrameworkElement)header.Children[2]) && search.ActualWidth > 250
+                && Hit(backButton) && Hit(home) && Hit(library) && Hit(settings) && Hit(close) && Hit(maximize),
+                $"minimum-width header at {percent}%");
+            Check(Math.Abs(header.ActualWidth - corner.X - corner.Y) < 2 && close.ActualHeight == close.ActualWidth,
+                $"equal Close margins at {percent}%");
         }
         Width = initialWidth;
         SetScale(initial, save: false);
         UpdateLayout();
+        var maximizeIcon = ((System.Windows.Shapes.Path)maximize.Content).Data.ToString();
+        Click(maximize);
+        var workArea = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
+        var screenCorner = header.PointFromScreen(new Point(workArea.Right - 1, workArea.Top + 1));
+        var cornerHit = header.InputHitTest(screenCorner) as DependencyObject;
+        Check(WindowState == WindowState.Maximized && HeaderButton("Restore") == maximize
+            && ((System.Windows.Shapes.Path)maximize.Content).Data.ToString() != maximizeIcon
+            && cornerHit != null && (cornerHit == close || close.IsAncestorOf(cornerHit)), "maximized corner targets Close with Restore icon");
+        Click(maximize);
+        Check(WindowState == WindowState.Normal && HeaderButton("Maximize") == maximize &&
+            ((System.Windows.Shapes.Path)maximize.Content).Data.ToString() == maximizeIcon, "normal window restores Maximize icon");
 
         void CheckWheel(ScrollViewer viewer, string name)
         {
@@ -136,6 +167,24 @@ internal partial class Shell
         scrollSpeed = savedSpeed;
         db.Put("scrollSpeed", savedSpeed);
 
+        var order = rankingOrder;
+        try
+        {
+            var editLayout = Descendants<Button>(host).Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Edit layout");
+            var choices = LayoutMenu(editLayout);
+            ((MenuItem)choices.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(page == "Home" && rankingOrder[0] == order[1] && db.Get("ranks", Array.Empty<string>()).SequenceEqual(rankingOrder),
+                "layout selection saves and opens Home");
+            ((MenuItem)choices.Items[3]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Check(rankingOrder.SequenceEqual(["Artists", "Albums", "Tracks"]), "reset Home layout");
+        }
+        finally
+        {
+            rankingOrder = order;
+            db.Put("ranks", order);
+            Navigate("Settings");
+            UpdateLayout();
+        }
         var menu = PlaybackMenu(Descendants<Button>(host).Single(b => b.ToolTip as string == "Playback options"));
         menu.Measure(new Size(500, 500));
         menu.Arrange(new Rect(menu.DesiredSize));

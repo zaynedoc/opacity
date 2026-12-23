@@ -79,18 +79,6 @@ internal partial class Shell
             albumSort = "Most played";
         Navigate(kind, kind == "Artists" ? "#rank" : "");
     }
-    partial void EditLayout()
-    {
-        var choices = rankingOrder.Select(s => ("Show Top " + s + " first", (Action)(() =>
-        {
-            rankingOrder = rankingOrder.OrderBy(x => x != s).ToArray();
-            db.Put("ranks", rankingOrder);
-            Navigate("Home");
-        }))).ToList();
-        choices.Add(("Reset layout", () => { rankingOrder = ["Artists", "Albums", "Tracks"]; db.Put("ranks", rankingOrder); Navigate("Home"); }
-        ));
-        Menu(choices.ToArray());
-    }
     FrameworkElement Rank(string kind)
     {
         var groups = songs.GroupBy(x => kind == "Artists" ? x.AlbumArtist : kind == "Albums" ? x.AlbumKey : x.Id)

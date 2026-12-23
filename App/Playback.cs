@@ -67,8 +67,6 @@ internal partial class Shell
     partial void Share();
 
     partial void Verify();
-    partial void EditLayout();
-    void LayoutMenu() => EditLayout();
     void Start()
     {
         if (args.Contains("--smoke"))
@@ -251,9 +249,7 @@ internal partial class Shell
     void Render()
     {
         playerFrame = null;
-        backButton.IsEnabled = editing != null || back.Count > 0;
-        forwardButton.IsEnabled = editing == null && forward.Count > 0;
-        homeIcon.Stroke = BrushOf(page == "Home" ? Accent : Ink);
+        UpdateHeader();
         updates.Clear();
         host.Children.Clear();
         Background = page is "Now" or "Queue" ? new RadialGradientBrush(Color.FromRgb(30, 44, 65), Color.FromRgb(17, 18, 21)) { Center = new Point(.34, .49), GradientOrigin = new Point(.34, .49), RadiusX = .66, RadiusY = .58 } : BrushOf(Bg);

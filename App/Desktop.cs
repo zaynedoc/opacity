@@ -92,24 +92,32 @@ internal partial class Shell
         return H(less, label, more, Gap(12), reset);
     }
 
-    Button HistoryButton(bool next)
+    static Button GlyphButton(string label, string path, Action action, double size = 26, double hitSize = 46, double stroke = 2)
     {
-        // Use a full-opacity vector. The button template applies disabled opacity exactly once.
         var glyph = new System.Windows.Shapes.Path
         {
-            Data = Geometry.Parse(next ? "M1,10 H24 M15,1 L24,10 15,19" : "M24,10 H1 M10,1 L1,10 10,19"),
-            Stroke = BrushOf(Ink),
-            StrokeThickness = 2.25,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            StrokeLineJoin = PenLineJoin.Round,
-            Width = 27,
-            Height = 23,
-            Margin = new Thickness(1, 2, 0, 0)
+            Data = Geometry.Parse(path), Width = size, Height = size,
+            StrokeThickness = stroke, StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round
         };
-        var button = Btn(glyph, () => Go(next ? 1 : -1), next ? "Forward (Alt+Right)" : "Back (Alt+Left)", 44, 44);
+        var button = Btn(glyph, action, label, hitSize, hitSize);
+        glyph.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { Source = button });
+        StyleToggle(button, false);
+        return button;
+    }
+    static Button CaptionButton(string label, string path, Action action, bool close = false)
+    {
+        var button = GlyphButton(label, path, action, 18, HeaderHeight, 1.4);
+        button.Style = (Style)Application.Current.FindResource(close ? "WindowClose" : "WindowAction");
+        return button;
+    }
+    Button HistoryButton(bool next)
+    {
+        var button = GlyphButton(next ? "Forward (Alt+Right)" : "Back (Alt+Left)",
+            next ? "M2,13 H24 M15,4 L24,13 15,22" : "M24,13 H2 M11,4 L2,13 11,22",
+            () => Go(next ? 1 : -1), hitSize: 44);
+        StyleToggle(button, true);
         button.IsEnabled = false;
-        button.HorizontalContentAlignment = HorizontalAlignment.Center;
         return button;
     }
     void ConnectNavigation()
