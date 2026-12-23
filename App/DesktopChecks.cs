@@ -168,7 +168,7 @@ internal partial class Shell
                 var view = VisibleList();
                 var end = Handle(view, to);
                 var grip = Descendants<Border>(view).First(b => b.Name == "ReorderGrip");
-                Check(grip.Cursor == HandCursors.Grab && !view.ForceCursor, "open hand over grip");
+                Check(grip.Cursor == Cursors.Hand && !view.ForceCursor, "native Windows hand over grip");
                 Check(view.Arm(Handle(view, from), out var onButton) && !onButton, "grip captures row " + from);
                 Check(view.ForceCursor && view.Cursor == HandCursors.Grabbing && HighlightedIndex(view) == from,
                     "closed hand and immediate source highlight");
@@ -217,10 +217,22 @@ internal partial class Shell
             try
             {
                 Navigate("Playlists", test.Name);
+                Check(test.Recent == 0, "browsing a playlist leaves Recents unchanged");
                 UpdateLayout();
                 DragHandle(2, 0);
                 Check(Mix.Read(db).Single(m => m.Name == test.Name).Keys.SequenceEqual(new[] { before[2].Id, before[0].Id, before[1].Id }),
                     "playlist order persisted");
+                test.Name += " renamed";
+                test.Recent = DateTime.UtcNow.Ticks;
+                Navigate("Home");
+                UpdateLayout();
+                string tile = test.Name + " · Playlist";
+                Click(Descendants<Button>(host).Single(b => b.ToolTip as string == tile));
+                Check(page == "Playlists" && detail == test.Name && CurrentMix == test, "recent tile opens renamed playlist");
+                test.Deleted = true;
+                Navigate("Home");
+                UpdateLayout();
+                Check(!Descendants<Button>(host).Any(b => b.ToolTip as string == tile), "deleted playlist leaves Recents");
             }
             finally
             {

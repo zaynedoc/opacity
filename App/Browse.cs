@@ -125,13 +125,24 @@ internal partial class Shell
         el.Width = width;
         return Center(Btn(el, () => Album(s), s.Album + " · " + s.AlbumArtist, width: width));
     }
+    FrameworkElement PlaylistTile(Mix mix, double width)
+    {
+        string caption = $"Playlist · {mix.Keys.Count} " + (mix.Keys.Count == 1 ? "track" : "tracks");
+        var el = V(Mosaic(mix, width), Space(9), T(mix.Name, 19, 500), Space(2), T(caption, 17, 400, Muted));
+        el.Width = width;
+        return Center(Btn(el, () => Navigate("Playlists", mix.Name), mix.Name + " · Playlist", width: width));
+    }
     FrameworkElement Home()
     {
         if (songs.Count == 0)
             return Empty();
-        var list = songs.Where(x => x.Recent > 0).OrderByDescending(x => x.Recent).DistinctBy(x => x.AlbumKey).ToArray();
-        var prev = IconButton(26, "Previous albums", () => { recentOffset = Math.Max(0, recentOffset - 6); Render(); });
-        var next = IconButton(27, "Next albums", () => { recentOffset += 6; Render(); });
+        var albums = songs.Where(s => s.Recent > 0).OrderByDescending(s => s.Recent).DistinctBy(s => s.AlbumKey)
+            .Select(s => (s.Recent, Album: (Song?)s, Playlist: (Mix?)null));
+        var playlists = VisibleMixes.Where(m => m.Recent > 0)
+            .Select(m => (m.Recent, Album: (Song?)null, Playlist: (Mix?)m));
+        var list = playlists.Concat(albums).OrderByDescending(x => x.Recent).ToArray();
+        var prev = IconButton(26, "Previous recents", () => { recentOffset = Math.Max(0, recentOffset - 6); Render(); });
+        var next = IconButton(27, "Next recents", () => { recentOffset += 6; Render(); });
         if (recentOffset >= list.Length)
             recentOffset = 0;
         prev.IsEnabled = recentOffset > 0;
@@ -140,9 +151,12 @@ internal partial class Shell
         var strip = Cols("*", "*", "*", "*", "*", "*");
         var width = Math.Floor((BodyWidth - 88 - 5 * 24 - 8) / 6);
         for (int i = 0; i < Math.Min(6, list.Length - recentOffset); i++)
-            Place(strip, Tile(list[i + recentOffset], width), 0, i);
+        {
+            var item = list[i + recentOffset];
+            Place(strip, item.Playlist is Mix mix ? PlaylistTile(mix, width) : Tile(item.Album!, width), 0, i);
+        }
         if (list.Length == 0)
-            recents.Children.Add(T("Albums will appear here as you listen.", 18, 400, Muted));
+            recents.Children.Add(T("Albums and playlists will appear here as you listen.", 18, 400, Muted));
         else
             recents.Children.Add(strip);
         var top = Card(recents, 0);
@@ -230,8 +244,8 @@ internal partial class Shell
     {
         var s = items[i];
         var options = new List<(string, Action)>{
-            ("Play now",()=>Play(items,i)),
-            ("Play next",()=>{if(active==null)Play([s]);else{queue.Insert(0,s);ChangeQueue();}}),
+            ("Play now",()=>Play(items,i, playlist ? CurrentMix : null)),
+            ("Play next",()=>{if(active==null)Play([s], playlist: playlist ? CurrentMix : null);else{queue.Insert(0,s);ChangeQueue();}}),
             ("Add to queue",()=>{queue.Add(s);ChangeQueue();}),
             ("Add to playlist…",()=>AddToList([s])),
             ("Open album",()=>Album(s)),
@@ -277,7 +291,7 @@ internal partial class Shell
             if (!album)
                 Place(row, Pad(T(s.Album, 17, 400, Muted), 0, 0, 12, 0), 0, 3);
             Place(row, Center(T(s.Missing ? "Missing" : Clock(s.Seconds), 17, 400, Muted)), 0, album ? 3 : 4);
-            var button = Btn(row, () => Play(items, i), s.Title + " · " + s.Plays + " listens", 63, surface: true);
+            var button = Btn(row, () => Play(items, i, playlist ? CurrentMix : null), s.Title + " · " + s.Plays + " listens", 63, surface: true);
             var line = new TrackLine(s.Id, button, title);
             line.Mark(song?.Id);
             Place(line, button);
@@ -309,10 +323,18 @@ internal partial class Shell
             return Empty();
         var a = items[0];
         var cover = Math.Min(434, Math.Floor(BodyWidth * .32) - 18);
-        var actions = new[] { ActionButton("Play album", () => Play(items), true), ActionButton("Add to playlist", () => AddToList(items)) };
+        var play = ActionButton("Play album", () => PlayAlbum(items, false), true);
+        var random = ActionButton("Shuffle", () => PlayAlbum(items, true), id: 1);
+        var add = ActionButton("Add to playlist", () => AddToList(items));
+        play.Padding = random.Padding = add.Padding = new Thickness(8, 0, 8, 0);
+        bool compact = cover < 370;
+        var actions = compact ? Cols("*", "8", "*") : Cols("*", "8", "*", "8", "1.25*");
+        Place(actions, play);
+        Place(actions, random, 0, 2);
+        if (!compact) Place(actions, add, 0, 4);
         var side = V(AlbumArt(a, cover, 10), Space(20), T(a.Album, 38, 700), Space(6), LeftAligned(Btn(T(a.AlbumArtist, 23, 500), () => Navigate("Artists", a.AlbumArtist))), Space(12),
             T(string.Join("   ·   ", new[] { a.Year, a.Genre, $"{items.Length} tracks", Len(items) }.Where(x => x.Length > 0)), 17, 400, Muted), Space(22),
-            cover < 350 ? V(actions[0], Space(8), actions[1]) : H(actions[0], Gap(10), actions[1]));
+            compact ? V(actions, Space(8), add) : actions);
         var body = Cols((cover + 18).ToString(), "30", "*");
         Place(body, Scroll(side));
         Place(body, Table(items, true), 0, 2);

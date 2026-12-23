@@ -17,6 +17,28 @@ internal partial class Shell
                 if (items.Length != 2)
                     throw new InvalidOperationException("Expected two fixtures.");
                 var start = songs.Sum(s => s.Local);
+                var mix = new Mix { Name = Guid.NewGuid().ToString(), Keys = items.Select(s => s.Id).ToList() };
+                mixes.Add(mix);
+                try
+                {
+                    Play(items, playlist: mix);
+                    for (int j = 0; j < 25 && mix.Recent == 0; j++) await Task.Delay(100);
+                    if (!Mix.Read(db).Any(m => m.Name == mix.Name && m.Recent > 0 && !m.Edited))
+                        throw new InvalidOperationException("Playlist playback was not saved in Recents.");
+                }
+                finally
+                {
+                    mixes.Remove(mix);
+                    db.Put("mixes", mixes);
+                }
+                repeat = true;
+                PlayAlbum([items[0], new Song { Missing = true }, items[1]], true);
+                await Task.Delay(400);
+                if (!Playing || !shuffle || repeat || song != items[1] || !queue.SequenceEqual([items[0]]) || past.Count != 0)
+                    throw new InvalidOperationException("Shuffle did not start the full available album.");
+                PlayAlbum(items, false);
+                if (shuffle || song != items[0] || !queue.SequenceEqual([items[1]]))
+                    throw new InvalidOperationException("Play album did not restore track order.");
                 Play([items[0], items[0], items[1]]);
                 Navigate("Queue");
                 await Task.Delay(400);
@@ -36,7 +58,7 @@ internal partial class Shell
                     await Task.Delay(120);
                 repeat = false;
                 Next();
-                File.WriteAllText(log, $"Reorder kept current and replaced next: {reordered}, clear kept current: {kept}, repeat completions: {db.Load().Sum(s => s.Local) - start}");
+                File.WriteAllText(log, $"Playlist Recents and album shuffle passed. Reorder kept current and replaced next: {reordered}, clear kept current: {kept}, repeat completions: {db.Load().Sum(s => s.Local) - start}");
             }
             catch (Exception ex) { File.WriteAllText(log, ex.ToString()); }
             Close();

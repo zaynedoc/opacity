@@ -4,6 +4,7 @@ internal sealed class Mix
 {
     public string Name = "", Source = "", Description = "", Cover = "";
     public bool Edited, Deleted;
+    public long Recent;
     public List<string> Keys = new();
     public void Append(IEnumerable<string> incoming, bool keep)
     {
@@ -49,12 +50,23 @@ internal sealed class Mix
 internal partial class Shell
 {
     List<Mix> mixes = new();
+    Mix? playingMix;
+    void RecordPlaylistPlay(long utc)
+    {
+        if (playingMix is not { Deleted: false } mix || song == null ||
+            !mix.Keys.Any(key => key == song.Id || indexById.GetValueOrDefault(key)?.Id == song.Id))
+            return;
+        mix.Recent = utc;
+        db.Put("mixes", mixes);
+        recentOffset = 0;
+    }
     Dictionary<string, Song> indexById = new();
     IEnumerable<Mix> VisibleMixes => mixes.Where(m => !m.Deleted);
     Mix? CurrentMix => VisibleMixes.FirstOrDefault(m => m.Name == detail) ?? VisibleMixes.FirstOrDefault();
     partial void ReloadLists()
     {
         mixes = Mix.Read(db);
+        playingMix = VisibleMixes.FirstOrDefault(m => m.Name == playingMix?.Name);
         db.Put("mixes", mixes);
         indexById = songs.ToDictionary(s => s.Id);
         foreach (var link in db.Links().Where(x => x.Accepted))
@@ -108,7 +120,7 @@ internal partial class Shell
             if (available.Length == 0)
                 Info("Add available tracks to play this list.");
             else
-                Play(available);
+                Play(available, playlist: m);
         }, true), Gap(10), ActionButton("Add songs", () => PickSongs(m)), Gap(18), Btn(T("Rename", 18), () => Rename(m)), Gap(9), IconButton(37, "Playlist options", () => CoverMenu(m)));
         var intro = V(T(m.Name, small ? 26 : 36, 700), Space(7), T($"{tracks.Length} tracks   ·   {Len(tracks)}" + (m.Description == "" ? "" : "   ·   " + m.Description), 17, 400, Muted), Space(small ? 6 : 15), controls);
         intro.VerticalAlignment = VerticalAlignment.Center;

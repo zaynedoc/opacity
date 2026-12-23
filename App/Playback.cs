@@ -47,7 +47,7 @@ internal partial class Shell
     List<Song> songs = new();
     List<Song> queue = new(), past = new(), unshuffled = new();
     Song? song;
-    bool repeat, shuffle, closing;
+    bool repeat, shuffle, closing, pendingPlaylistStart;
     MediaPlaybackList? chain;
     MediaPlaybackItem? active;
     Listen listen = new();
@@ -93,7 +93,15 @@ internal partial class Shell
                 if (len > 0)
                     duration = len;
                 if (Playing)
+                {
                     listen.Sample(Position);
+                    if (pendingPlaylistStart)
+                    {
+                        pendingPlaylistStart = false;
+                        RecordPlaylistPlay(DateTime.UtcNow.Ticks);
+                        if (page == "Home") Render();
+                    }
+                }
             }
             foreach (var a in updates.ToArray())
                 a();
@@ -273,7 +281,34 @@ internal partial class Shell
         }
         Place(host, view);
     }
-    void Play(IEnumerable<Song> source, int index = 0)
+    void PlayAlbum(Song[] tracks, bool shuffled)
+    {
+        var available = tracks.Where(s => !s.Missing && File.Exists(s.Path)).ToArray();
+        if (available.Length == 0)
+        {
+            Info("No tracks are available. Reconnect the drive or refresh the library.");
+            return;
+        }
+        repeat = false;
+        shuffle = shuffled;
+        if (!shuffled)
+        {
+            Play(available);
+            return;
+        }
+        // Include track one in the draw and keep the original order for Shuffle off.
+        var order = available.ToArray();
+        Random.Shared.Shuffle(order);
+        if (order.Length > 1 && order.SequenceEqual(available))
+            (order[0], order[1]) = (order[1], order[0]);
+        unshuffled = available.ToList();
+        past.Clear();
+        queue = order.Skip(1).ToList();
+        playingMix = null;
+        pendingPlaylistStart = false;
+        Open(order[0]);
+    }
+    void Play(IEnumerable<Song> source, int index = 0, Mix? playlist = null)
     {
         var items = source.ToList();
         if (index < 0 || index >= items.Count)
@@ -283,6 +318,8 @@ internal partial class Shell
             Info("This track is unavailable. Reconnect the drive or refresh the library.");
             return;
         }
+        playingMix = playlist;
+        pendingPlaylistStart = playlist != null;
         past = items.Take(index).ToList();
         queue = items.Skip(index + 1).Where(x => !x.Missing).ToList();
         if (shuffle)
@@ -356,6 +393,7 @@ internal partial class Shell
                 var match = songs.FirstOrDefault(x => x.Id == song.Id) ?? song;
                 match.Local++;
                 match.Recent = utc;
+                RecordPlaylistPlay(utc);
             }
         }
         active = null;

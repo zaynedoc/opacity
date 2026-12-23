@@ -85,6 +85,13 @@ internal partial class Shell
                         }
                         Navigate(name, name == "Album" ? (en.FirstOrDefault() ?? song).AlbumKey : name == "Artists" ? (en.FirstOrDefault() ?? song).AlbumArtist : "");
                         Capture(name);
+                        if (name == "Home" && width == 1000 && queue.Count >= 4)
+                        {
+                            var sample = new Mix { Name = "On repeat", Recent = DateTime.UtcNow.Ticks, Keys = queue.Select(x => x.Id).ToList() };
+                            mixes.Add(sample);
+                            try { Render(); Capture("Recents"); }
+                            finally { mixes.Remove(sample); }
+                        }
                         if (name == "Queue" && width == 1000 && queue.Count >= 3)
                         {
                             var list = Descendants<SongList>(host).Single();

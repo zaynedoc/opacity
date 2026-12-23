@@ -184,7 +184,7 @@ internal partial class Shell
     {
         var grip = Box(I(36), "#00000000", 0);
         grip.Name = "ReorderGrip";
-        grip.Cursor = HandCursors.Grab;
+        grip.Cursor = Cursors.Hand;
         grip.ToolTip = "Drag to reorder";
         return grip;
     }

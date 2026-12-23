@@ -1,22 +1,15 @@
 namespace Opal;
 
-// WPF's built-in Hand is a pointing finger. Draw the open palm and fist once,
-// with the same hotspot so pressing the grip doesn't move the pointer.
+// Hover uses Windows' Hand. Keep the closed grip compact within the system cursor canvas.
 internal static class HandCursors
 {
-    internal static readonly Cursor Grab = Create("""
-        M 11,27 C 10,23 8,22 6,19 L 3,14 C 2,12 4,10 6,12 L 10,16
-        L 7,7 C 6,4 10,3 11,6 L 14,13 L 13,4 C 13,1 17,1 17,4
-        L 18,13 L 20,5 C 21,2 25,4 24,7 L 22,15 L 25,10
-        C 27,7 30,10 28,13 L 26,19 C 25,23 22,25 22,28 L 11,28 Z
-        """);
-
     internal static readonly Cursor Grabbing = Create("""
-        M 10,26 C 9,23 5,21 5,17 L 5,14 Q 5,11 8,11 L 8,9
-        C 8,6 12,6 13,8 C 14,5 18,5 19,8 C 21,6 24,7 24,10
-        C 27,9 28,12 27,16 L 26,20 C 25,23 23,24 23,27 L 10,27 Z
-        M 8,11 L 12,12 Q 16,15 11,17 L 9,17
-        M 13,8 L 13,12 M 19,8 L 19,13 M 24,10 L 24,14
+        M 11,22 Q 10,20 8,18 Q 6,15 8,14 L 9,14 L 9,12
+        C 9,10 11,10 12,11 C 12,8.5 15,8.5 16,10
+        C 17,8.5 20,9 20,11 C 22,10 24,12 23,15
+        L 22,19 Q 20,21 20,23 L 11,23 Z
+        M 9,14 L 12,14 Q 15,15 12,17 L 10,17
+        M 12,11 L 12,14 M 16,10 L 16,13 M 20,11 L 20,14
         """);
 
     static Cursor Create(string path)
@@ -26,7 +19,7 @@ internal static class HandCursors
         using (var dc = visual.RenderOpen())
         {
             dc.PushTransform(new ScaleTransform(size / 32d, size / 32d));
-            dc.DrawGeometry(Brushes.White, new Pen(Brushes.Black, 1.5) {
+            dc.DrawGeometry(Brushes.White, new Pen(Brushes.Black, 1.15) {
                 LineJoin = PenLineJoin.Round, EndLineCap = PenLineCap.Round
             }, Geometry.Parse(path));
             dc.Pop();
