@@ -92,7 +92,7 @@ internal partial class Shell : Window
         Place(shell, hint, 0, 1);
         var box = Box(shell, "#272B34", 11, 480, 46);
         box.Padding = new Thickness(8, 0, 8, 0);
-        box.HorizontalAlignment = HorizontalAlignment.Center;
+        box.HorizontalAlignment = HorizontalAlignment.Left;
         box.BorderThickness = new Thickness(1);
         box.BorderBrush = BrushOf(Line);
         search.GotKeyboardFocus += (_, _) => box.BorderBrush = BrushOf(Accent);
@@ -103,7 +103,17 @@ internal partial class Shell : Window
             WindowChrome.SetIsHitTestVisibleInChrome(el, true);
             Place(header, el);
         }
-        header.SizeChanged += (_, _) => { box.Width = Math.Clamp(header.ActualWidth - 820, 190, 480); box.Margin = new Thickness(-Math.Clamp(1320 - header.ActualWidth, 0, 205), 0, 0, 0); };
+        void FitSearch(object sender, SizeChangedEventArgs e)
+        {
+            double start = left.ActualWidth + left.Margin.Left + 20;
+            double end = header.ActualWidth - right.ActualWidth - right.Margin.Right - 20;
+            box.Width = Math.Clamp(end - start, 150, 480);
+            double x = Math.Max(start, Math.Min((header.ActualWidth - box.Width) / 2, end - box.Width));
+            box.Margin = new Thickness(x, 0, 0, 0);
+        }
+        header.SizeChanged += FitSearch;
+        left.SizeChanged += FitSearch;
+        right.SizeChanged += FitSearch;
     }
     void Info(string message) => MessageBox.Show(this, message, Title, MessageBoxButton.OK, MessageBoxImage.Information);
 }
