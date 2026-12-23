@@ -144,6 +144,70 @@ internal partial class Shell
         Check(play.InputHitTest(new Point(1, 1)) == null &&
             play.InputHitTest(new Point(play.ActualWidth / 2, play.ActualHeight / 2)) != null,
             "play circle excludes square corners");
+        if (songs.Count >= 4)
+        {
+            var before = songs.Take(3).ToArray();
+            var savedQueue = queue;
+            queue = before.ToList();
+            Navigate("Queue");
+            UpdateLayout();
+            SongList VisibleList() => Descendants<SongList>(host).Single();
+            static Point Handle(SongList view, int index)
+            {
+                var container = (ListBoxItem)view.ItemContainerGenerator.ContainerFromIndex(index);
+                var grip = Descendants<Border>(container).Single(b => b.Name == "ReorderGrip");
+                return grip.TranslatePoint(new Point(grip.ActualWidth / 2, grip.ActualHeight / 2), view);
+            }
+            void DragHandle(int from, int to)
+            {
+                var view = VisibleList();
+                var end = Handle(view, to);
+                Check(view.Arm(Handle(view, from), out var onButton) && !onButton, "grip captures row " + from);
+                view.Indicate(end);
+                view.DropAt(end);
+                UpdateLayout();
+            }
+            DragHandle(0, 2);
+            Check(queue.SequenceEqual(new[] { before[1], before[2], before[0] }) && song == original, "queue down, playing song unchanged");
+            DragHandle(2, 0);
+            Check(queue.SequenceEqual(before), "queue up");
+            var q = VisibleList();
+            q.Arm(Handle(q, 0), out _);
+            q.Indicate(Handle(q, 1));
+            q.CancelDrag();
+            q.DropAt(Handle(q, 1));
+            Check(queue.SequenceEqual(before), "cancel leaves order unchanged");
+            if (songs.Count >= 80)
+            {
+                queue = songs.Take(80).ToList();
+                Render();
+                UpdateLayout();
+                q = VisibleList();
+                var scroll = Descendants<ScrollViewer>(q).First();
+                scroll.ScrollToVerticalOffset(88 * 49);
+                UpdateLayout();
+                var moved = queue[50];
+                DragHandle(50, 52);
+                Check(queue[52] == moved && Descendants<ScrollViewer>(VisibleList()).First().VerticalOffset > 4000,
+                    "reorder beyond 45 items preserves scroll position");
+            }
+            queue = savedQueue;
+            var test = new Mix { Name = Guid.NewGuid().ToString(), Keys = before.Select(x => x.Id).ToList() };
+            mixes.Add(test);
+            try
+            {
+                Navigate("Playlists", test.Name);
+                UpdateLayout();
+                DragHandle(2, 0);
+                Check(Mix.Read(db).Single(m => m.Name == test.Name).Keys.SequenceEqual(new[] { before[2].Id, before[0].Id, before[1].Id }),
+                    "playlist order persisted");
+            }
+            finally
+            {
+                mixes.Remove(test);
+                db.Put("mixes", mixes);
+            }
+        }
         Navigate("Tracks");
         UpdateLayout();
         var trackThumb = Descendants<Thumb>(host).FirstOrDefault(t => t.IsVisible);

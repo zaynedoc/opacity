@@ -1,7 +1,7 @@
 namespace Opal;
 
 // Keep the list backed by lightweight indices. WPF creates visuals only for visible rows.
-internal sealed class SongList : ListBox
+internal sealed partial class SongList : ListBox
 {
     readonly Func<int, FrameworkElement> build;
     internal SongList(int count, Func<int, FrameworkElement> factory)
@@ -246,7 +246,7 @@ internal partial class Shell
         if (items.Length == 0)
             return Card(T("No tracks here yet", 18, 400, Muted));
         bool multidisc = album && items.Any(x => x.Disc > 1);
-        Grid LineGrid() => album ? Cols(multidisc ? "88" : "60", "*", "*", "80", "50") : Cols("78", "1.18*", "*", "*", "80", "50");
+        Grid LineGrid() => album ? Cols(multidisc ? "88" : "60", "*", "*", "80", "50") : Cols(playlist ? "108" : "78", "1.18*", "*", "*", "80", "50");
         FrameworkElement Row(int i)
         {
             var s = items[i];
@@ -261,6 +261,13 @@ internal partial class Shell
                     label = s.Disc + "·" + label;
                 Place(row, Center(T(label, 16, 400, Muted)));
             }
+            else if (playlist)
+            {
+                var albumCell = Cols("36", "*");
+                Place(albumCell, Grip());
+                Place(albumCell, Art(s.Cover, 46, 4), 0, 1);
+                Place(row, albumCell);
+            }
             else
                 Place(row, Art(s.Cover, 46, 4));
             var title = T(s.Title, 19, 500);
@@ -274,15 +281,15 @@ internal partial class Shell
             line.Mark(song?.Id);
             Place(line, button);
             var dots = IconButton(37, "Track options", () => TrackMenu(items, i, playlist));
+            dots.Name = "RowOptions";
             dots.HorizontalAlignment = HorizontalAlignment.Right;
             dots.Margin = new Thickness(0, 0, 5, 0);
             Place(line, dots);
             line.MouseRightButtonUp += (_, _) => TrackMenu(items, i, playlist);
-            if (playlist)
-                Drag(line, i, (from, to) => MoveEntry(from, to));
             return line;
         }
         var list = new SongList(items.Length, Row);
+        if (playlist) list.EnableReorder((from, to) => MoveEntry(from, to));
         if (!headers)
             return Card(list, 14);
         var labels = LineGrid();

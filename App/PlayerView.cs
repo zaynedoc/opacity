@@ -243,61 +243,72 @@ internal partial class Shell
             var left = V(Center(cover), Space(h > 850 ? 33 : 23), details);
             left.VerticalAlignment = VerticalAlignment.Center;
             Place(panel, Scroll(left));
-            var list = V();
             var top = Cols("*", "a");
             Place(top, T("Up next", 32, 700));
             Place(top, Link("Clear queue", () => { queue.Clear(); ChangeQueue(); }), 0, 1);
-            int limit = 0;
-            void More()
-            {
-                int last = Math.Min(queue.Count, limit + 45);
-                for (; limit < last; limit++)
-                {
-                    int i = limit;
-                    var s = queue[i];
-                    var row = Cols("39", "77", "*", "74", "42");
-                    Place(row, I(36));
-                    Place(row, Art(s.Cover, 60), 0, 1);
-                    var labels = V(T(s.Title, w < 1100 ? 17 : 20, 500), Space(4), T(s.Artist, 17, 400, Muted));
-                    labels.VerticalAlignment = VerticalAlignment.Center;
-                    Place(row, Btn(Pad(labels, 0, 0, 14, 0), () => Play(queue.ToList(), i)), 0, 2);
-                    Place(row, T(Clock(s.Seconds), 17, 400, Muted), 0, 3);
-                    Place(row, IconButton(37, "Queue options", () => Menu(("Move up", () => Move(i, Math.Max(0, i - 1))), ("Play next", () => Move(i, 0)), ("Remove", () => { queue.RemoveAt(i); ChangeQueue(); }))), 0, 4);
-                    row.Height = 88;
-                    Drag(row, i, Move);
-                    list.Children.Add(row);
-                }
-                if (last < queue.Count)
-                {
-                    var next = ActionButton("Show more", () => { list.Children.RemoveAt(list.Children.Count - 1); More(); });
-                    list.Children.Add(next);
-                }
-            }
-            void Move(int i, int j)
-            {
-                if (i >= queue.Count || j >= queue.Count)
-                    return;
-                var s = queue[i];
-                queue.RemoveAt(i);
-                queue.Insert(j, s);
-                ChangeQueue();
-            }
-            More();
-            if (queue.Count == 0)
-                list.Children.Add(T("The queue is empty.", 18, 400, Muted));
             var body = Rows("58", "*");
             Place(body, top);
-            Place(body, Scroll(list), 1);
+            if (queue.Count == 0)
+                Place(body, T("The queue is empty.", 18, 400, Muted), 1);
+            else
+                Place(body, QueueList(w), 1);
             Place(panel, Pad(Card(body, 33), Math.Min(72, w * .045), 0, 0, 0), 0, 1);
         }
         return panel;
     }
-    static void Drag(FrameworkElement el, int index, Action<int, int> move)
+    SongList QueueList(double width)
     {
-        Point start = default;
-        el.AllowDrop = true;
-        el.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(el);
-        el.MouseMove += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed && Math.Abs(e.GetPosition(el).Y - start.Y) > 7) DragDrop.DoDragDrop(el, new DataObject("OpacityIndex", index), DragDropEffects.Move); };
-        el.Drop += (_, e) => { if (e.Data.GetData("OpacityIndex") is int from && from != index && from >= 0) move(from, index); };
+        var items = queue.ToArray();
+        SongList list = null!;
+        list = new SongList(items.Length, Row);
+        list.EnableReorder(Move);
+        return list;
+
+        FrameworkElement Row(int index)
+        {
+            var item = items[index];
+            var row = Cols("39", "77", "*", "74", "42");
+            row.Height = 88;
+            row.Background = Brushes.Transparent;
+            Place(row, Grip());
+            Place(row, Art(item.Cover, 60), 0, 1);
+            var labels = V(T(item.Title, width < 1100 ? 17 : 20, 500), Space(4), T(item.Artist, 17, 400, Muted));
+            labels.VerticalAlignment = VerticalAlignment.Center;
+            Place(row, Btn(Pad(labels, 0, 0, 14, 0), () => Play(queue.ToList(), index)), 0, 2);
+            Place(row, T(Clock(item.Seconds), 17, 400, Muted), 0, 3);
+            var dots = IconButton(37, "Queue options", () => Options(index), 42);
+            dots.Name = "RowOptions";
+            Place(row, dots, 0, 4);
+            row.MouseRightButtonUp += (_, _) => Options(index);
+            return row;
+        }
+
+        void Options(int index)
+        {
+            var actions = new List<(string, Action)>();
+            if (index > 0) actions.Add(("Move up", () => Move(index, index - 1)));
+            if (index + 1 < queue.Count) actions.Add(("Move down", () => Move(index, index + 1)));
+            if (index > 0) actions.Add(("Play next", () => Move(index, 0)));
+            actions.Add(("Remove", () =>
+            {
+                if (!host.IsAncestorOf(list)) return;
+                PreserveOrderScroll(() => { queue.RemoveAt(index); ChangeQueue(); });
+            }));
+            Menu(actions.ToArray());
+        }
+
+        void Move(int from, int to)
+        {
+            if (!host.IsAncestorOf(list) || from == to || (uint)from >= queue.Count || (uint)to >= queue.Count)
+                return;
+            PreserveOrderScroll(() =>
+            {
+                var item = queue[from];
+                queue.RemoveAt(from);
+                queue.Insert(to, item);
+                if ((from == 0 || to == 0) && !repeat) PrepareNext();
+                RefreshPlayer();
+            });
+        }
     }
 }

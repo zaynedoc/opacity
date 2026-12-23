@@ -170,8 +170,7 @@ internal partial class Shell
     {
         if (CurrentMix is not Mix m)
             return;
-        m.Move(from, to);
-        Save(m);
+        PreserveOrderScroll(() => { m.Move(from, to); Save(m); });
     }
     void Append(Mix m, Song[] tracks)
     {

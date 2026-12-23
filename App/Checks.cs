@@ -17,8 +17,16 @@ internal partial class Shell
                 if (items.Length != 2)
                     throw new InvalidOperationException("Expected two fixtures.");
                 var start = songs.Sum(s => s.Local);
-                Play(items);
+                Play([items[0], items[0], items[1]]);
+                Navigate("Queue");
                 await Task.Delay(400);
+                var current = active;
+                var queued = chain!.Items[1];
+                var view = Descendants<SongList>(host).Single();
+                if (!view.Arm(new Point(18, 44), out _)) throw new InvalidOperationException("Queue grip missing");
+                view.DropAt(new Point(18, 132));
+                bool reordered = song == items[0] && active == current && queue[0] == items[1] &&
+                    chain.Items[1] != queued && chain.Items.Count == 2;
                 queue.Clear();
                 ChangeQueue();
                 bool kept = song == items[0] && active != null;
@@ -28,7 +36,7 @@ internal partial class Shell
                     await Task.Delay(120);
                 repeat = false;
                 Next();
-                File.WriteAllText(log, $"Clear kept current: {kept}, repeat completions: {db.Load().Sum(s => s.Local) - start}");
+                File.WriteAllText(log, $"Reorder kept current and replaced next: {reordered}, clear kept current: {kept}, repeat completions: {db.Load().Sum(s => s.Local) - start}");
             }
             catch (Exception ex) { File.WriteAllText(log, ex.ToString()); }
             Close();

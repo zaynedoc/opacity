@@ -103,6 +103,12 @@ internal partial class Shell
         player.MediaEnded += (_, _) => { var item = active; Dispatch(() => { if (active != null && active == item && queue.Count == 0) End(); }); };
         PreviewKeyDown += (_, e) =>
         {
+            if (e.Key == Key.Escape && Mouse.Captured is SongList list)
+            {
+                list.CancelDrag();
+                e.Handled = true;
+                return;
+            }
             if (overlay != null)
             {
                 if (e.Key == Key.Escape)
@@ -209,7 +215,7 @@ internal partial class Shell
         typing.Start();
     }
     Grid? playerFrame;
-    static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {
