@@ -66,7 +66,12 @@ internal sealed class Library {
         var candidates=prior.Where(s=>!rejected.Contains(s.Id)&&!data.Latest.ContainsKey(s.Id)&&!File.Exists(s.Path)).ToLookup(s=>s.Original+"|"+s.AlbumKey+"|"+s.Number+"|"+s.Disc);
         foreach(var s in tracks){
             if(existing.TryGetValue(s.Id,out var prev)){
-                if(s.Imported<prev.Imported){s.Imported=prev.Imported;data.Resets++;}
+                if(s.Imported<prev.Imported){s.Imported=prev.Imported;if(folder.Length==0)data.Resets++;}
+                if(s.Missing){
+                    s.Original=prev.Original;s.Number=prev.Number;s.Disc=prev.Disc;s.Cover=prev.Cover;s.Release=prev.Release;
+                    s.Year=prev.Year;s.Genre=prev.Genre;s.Credits=prev.Credits;s.AlbumArtist=prev.AlbumArtist;
+                    s.Added=prev.Added;if(s.Seconds==0)s.Seconds=prev.Seconds;
+                }
                 if(folder.Length>0&&s.Title==s.Original)s.Title=prev.Title;
                 s.Recent=Math.Max(s.Recent,prev.Recent);continue;
             }
@@ -87,7 +92,7 @@ internal sealed class Library {
         history.CommandText="INSERT OR IGNORE INTO history VALUES($id,$utc,$count)";
         var id=history.Parameters.Add("$id",SqliteType.Text);var time=history.Parameters.Add("$utc",SqliteType.Integer);var count=history.Parameters.Add("$count",SqliteType.Integer);
         history.Prepare();
-        var sources=new Dictionary<string,string>();var lastRows=new Dictionary<string,SourceRow>();var previous=new Dictionary<string,long>();var recent=new Dictionary<string,long>();
+        var sources=Get("paths",new Dictionary<string,string>());var lastRows=new Dictionary<string,SourceRow>();var previous=new Dictionary<string,long>();var recent=new Dictionary<string,long>();
         var moves=data.Moves.GroupBy(m=>m.New).ToDictionary(g=>g.Key,g=>g.First().Old);
         foreach(var snap in data.History){
             time.Value=snap.CapturedAtUtc.UtcTicks;
@@ -100,8 +105,9 @@ internal sealed class Library {
             }
         }
         foreach(var s in tracks){
-            if(s.Recent==0)s.Recent=recent.GetValueOrDefault(s.Id);
-            Run("INSERT OR REPLACE INTO songs VALUES($0,$1,$2,$3)",s.Id,JsonSerializer.Serialize(s,Options),s.Path,JsonSerializer.Serialize(data.Latest[s.Id].Tags));
+            sources[s.Id]=s.Path;
+            if(s.Recent==0||data.Latest[s.Id].Tags.Count==0)s.Recent=Math.Max(s.Recent,recent.GetValueOrDefault(s.Id));
+            Run("INSERT INTO songs VALUES($0,$1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=$1,source=$2,tags=CASE WHEN $3='{}' THEN songs.tags ELSE $3 END",s.Id,JsonSerializer.Serialize(s,Options),s.Path,JsonSerializer.Serialize(data.Latest[s.Id].Tags));
         }
         foreach(var m in data.Moves){
             if(lastRows.TryGetValue(m.Old,out var r)){
