@@ -136,12 +136,7 @@ internal partial class Shell
         scrollSpeed = savedSpeed;
         db.Put("scrollSpeed", savedSpeed);
 
-        var menu = BuildMenu(null, ("Add music folder…", () => { }
-        ), ("Return home", () => { }
-        ),
-            ("Clear upcoming tracks", () => { }
-        ), ("Reset volume to 35%", () => { }
-        ));
+        var menu = PlaybackMenu(Descendants<Button>(host).Single(b => b.ToolTip as string == "Playback options"));
         menu.Measure(new Size(500, 500));
         menu.Arrange(new Rect(menu.DesiredSize));
         menu.UpdateLayout();
@@ -164,19 +159,25 @@ internal partial class Shell
             Button Control(string hint) => Descendants<Button>(host).Single(b => b.ToolTip as string == hint);
             bool muted = player.IsMuted;
             if (!muted) Click(Control("Mute"));
-            foreach (string name in new[] { "Shuffle", "Repeat one" })
+            string startPage = page, startDetail = detail;
+            foreach (string name in new[] { "Shuffle", "Repeat one", "Playback options", "Up next" })
             {
                 var off = Control(name);
                 Check(off.Opacity == Control("Mute").Opacity && off.Opacity == .4, page + " " + name + " matches muted speaker");
-                Click(off);
+                var popup = name == "Playback options" ? PlaybackMenu(off) : null;
+                if (popup != null) popup.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
+                else Click(off);
                 var on = Control(name);
                 Check(on.Opacity == 1 && on.Content is Border { Background: SolidColorBrush brush, OpacityMask: ImageBrush mask }
                     && brush.Color == Colors.White && mask.ImageSource is BitmapSource source && PeakAlpha(source) == 255,
                     page + " " + name + " active white at full opacity");
-                Click(on);
+                if (popup != null) popup.RaiseEvent(new RoutedEventArgs(ContextMenu.ClosedEvent));
+                else Click(on);
                 Check(Control(name).Opacity == .4, page + " " + name + " dims again");
             }
+            if (page != startPage) Navigate(startPage, startDetail);
             if (!muted) Click(Control("Mute"));
+            UpdateLayout();
         }
         static byte PeakAlpha(BitmapSource source)
         {

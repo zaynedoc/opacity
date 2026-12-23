@@ -127,28 +127,15 @@ internal partial class Shell
 
     static void StyleToggle(Button button, bool active)
     {
-        if (button.Content is not Image { Source: BitmapSource source } icon) return;
-        button.Opacity = active ? 1 : MutedIconOpacity;
-        button.Content = new Border
-        {
-            Width = icon.Width, Height = icon.Height,
-            Background = active ? Brushes.White : BrushOf(Ink),
-            OpacityMask = TransportMask(source)
-        };
-    }
-
-    static void ActiveIcon(Button button)
-    {
-        if (button.Content is Image image)
-        {
+        if (button.Content is Image { Source: BitmapSource source } icon)
             button.Content = new Border
             {
-                Width = image.Width,
-                Height = image.Height,
-                Background = BrushOf(Accent),
-                OpacityMask = new ImageBrush(image.Source)
+                Width = icon.Width, Height = icon.Height,
+                OpacityMask = TransportMask(source)
             };
-        }
+        var glyph = (Border)button.Content;
+        glyph.Background = active ? Brushes.White : BrushOf(Ink);
+        button.Opacity = active ? 1 : MutedIconOpacity;
     }
     static Button Link(string label, Action action)
     {
@@ -214,14 +201,26 @@ internal partial class Shell
         int d = big ? (BodyWidth < 1050 ? 16 : 29) : 11;
         return Center(H(mix, Gap(d), prev, Gap(d), toggle, Gap(d), next, Gap(d), loop));
     }
+    ContextMenu PlaybackMenu(Button anchor)
+    {
+        var menu = BuildMenu(anchor,
+            ("Add music folder…", ChooseMusic),
+            ("Return home", () => Navigate("Home")),
+            ("Clear upcoming tracks", () => { queue.Clear(); ChangeQueue(); }),
+            ("Reset volume to 35%", () => { player.Volume = .35; db.Put("volume", .35); player.IsMuted = false; RefreshPlayer(); }));
+        menu.Opened += (_, _) => StyleToggle(anchor, true);
+        menu.Closed += (_, _) => StyleToggle(anchor, false);
+        return menu;
+    }
     StackPanel Volume()
     {
+        var options = IconButton(22, "Playback options", () => PlaybackMenu(Invoker!).IsOpen = true);
+        StyleToggle(options, false);
         var mute = IconButton(23, "Mute", () => { player.IsMuted = !player.IsMuted; RefreshPlayer(); });
         mute.Opacity = player.IsMuted ? MutedIconOpacity : 1;
         var show = IconButton(24, "Up next", () => Navigate(page == "Queue" ? "Now" : "Queue"));
-        if (page == "Queue")
-            ActiveIcon(show);
-        return H(IconButton(22, "Playback options", () => Menu(("Add music folder…", ChooseMusic), ("Return home", () => Navigate("Home")), ("Clear upcoming tracks", () => { queue.Clear(); ChangeQueue(); }), ("Reset volume to 35%", () => { player.Volume = .35; db.Put("volume", .35); player.IsMuted = false; RefreshPlayer(); }))), mute, Meter(true), Gap(14), show);
+        StyleToggle(show, page == "Queue" && song != null);
+        return H(options, mute, Meter(true), Gap(14), show);
     }
     FrameworkElement Mini()
     {
