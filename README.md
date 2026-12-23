@@ -7,6 +7,8 @@ First review build for Windows x64. Open Opacity.exe to use the standalone playe
 * Choose **Settings → Library sources**. Add a music folder, select a Wrap data folder containing snapshots, or use **Refresh now** to import WMPL and any selected archive. The player reads tags and never edits music or the old archive. Refresh is manual.
 * Open **Library** to browse albums, tracks, artists, genres and playlists. Search includes display titles, originals and credits. The track menu has playback and playlist actions. Click the mini player title or cover to open Now Playing.
 * Space toggles playback. Ctrl+F focuses search. Home returns to rankings. Escape closes a dialog or goes back. Use the Up next button to view or reorder the queue.
+* The top arrows, mouse side buttons, browser keys and Alt+Left or Alt+Right use the same page history. Each arrow lights up when there is a page to visit.
+* **Settings → Appearance → Interface size** changes the desktop scale in 5% increments from 70% to 100%. Ctrl+Plus and Ctrl+Minus adjust it. Ctrl+0 restores the 75% default. Windows display scaling applies separately.
 * Imported lists keep their order. Editing one makes it independent of WMPL updates. Use the cover or options menu for a description and custom image. Duplicate entries are allowed.
 * Discord sharing and closing to the tray start off. Set an application ID or reuse Wrap's configuration. No music is uploaded. The client sends title, artist, artwork key, album and playback state to Discord only with sharing enabled.
 * Settings exports UTF-8 CSV. The optional WMPL_WRAP_DATA environment variable selects the default Wrap data folder. The application also checks the user's source/repos/media-player/Legacy-WMP-Logger/data folder on first setup.

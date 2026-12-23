@@ -82,24 +82,50 @@ internal static class Ui
         c.Background = new LinearGradientBrush(Color.FromRgb(39, 40, 43), Color.FromRgb(33, 34, 37), 85);
         return c;
     }
-    public static Button Btn(UIElement child, Action action, string? hint = null, double height = double.NaN, double width = double.NaN)
+    // The invoking button is available while its command constructs a popup.
+    internal static Button? Invoker
+    {
+        get; private set;
+    }
+    public static Button Btn(UIElement child, Action action, string? hint = null, double height = double.NaN, double width = double.NaN, bool surface = false)
     {
         var b = new Button { Content = child, Height = height, Width = width, ToolTip = hint, BorderThickness = new Thickness(0), Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch };
         if (hint != null)
             System.Windows.Automation.AutomationProperties.SetName(b, hint);
-        b.Click += (_, _) => action();
+        if (surface)
+            b.Style = (Style)Application.Current.FindResource("SurfaceButton");
+        b.Click += (_, _) =>
+        {
+            var previous = Invoker;
+            Invoker = b;
+            try
+            {
+                action();
+            }
+            finally { Invoker = previous; }
+        };
         return b;
     }
     public static Button IconButton(int id, string tip, Action a, double w = 44)
     {
-        var i = I(id);
-        return Btn(i, a, tip, Math.Max(w, i.Height), Math.Max(w, i.Width));
+        // The exported previous arrow has a disabled opacity baked into the artwork.
+        var i = I(id == 26 ? 27 : id);
+        if (id == 26)
+        {
+            i.RenderTransformOrigin = new Point(.5, .5);
+            i.RenderTransform = new ScaleTransform(-1, 1);
+        }
+        var button = Btn(i, a, tip, Math.Max(w, i.Height), Math.Max(w, i.Width));
+        button.HorizontalContentAlignment = HorizontalAlignment.Center;
+        if (id == 30)
+            button.Style = (Style)Application.Current.FindResource("RoundButton");
+        return button;
     }
     public static Button ActionButton(string text, Action a, bool white = false, int id = 0)
     {
         var label = T(text, 18, white ? 600 : 400, white ? Bg : Ink);
-        var b = Btn(id == 0 ? label : H(I(id), Gap(9), label), a, null, 45);
-        b.Padding = new Thickness(id == 0 ? 19 : 14, 0, id == 0 ? 19 : 15, 0);
+        var b = Btn(id == 0 ? label : H(I(id), Gap(9), label), a, null, 45, surface: true);
+        b.Padding = new Thickness(id == 0 ? 19 : 15, 0, id == 0 ? 19 : 15, 0);
         b.HorizontalContentAlignment = HorizontalAlignment.Center;
         b.BorderBrush = BrushOf(white ? Ink : Line);
         b.BorderThickness = new Thickness(1);

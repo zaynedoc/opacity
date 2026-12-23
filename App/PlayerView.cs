@@ -72,16 +72,45 @@ internal partial class Shell
         el.HorizontalAlignment = HorizontalAlignment.Center;
         return el;
     }
-    static void Menu(params (string label, Action command)[] actions)
+    static T LeftAligned<T>(T el) where T : FrameworkElement
     {
-        var m = new ContextMenu { Background = BrushOf("#20232B"), Foreground = BrushOf(Ink), FontSize = 16, BorderBrush = BrushOf(Line), Padding = new Thickness(4) };
+        el.HorizontalAlignment = HorizontalAlignment.Left;
+        return el;
+    }
+    ContextMenu BuildMenu(Button? anchor, params (string label, Action command)[] actions)
+    {
+        var m = new ContextMenu
+        {
+            Style = (Style)Application.Current.FindResource(typeof(ContextMenu)),
+            ItemContainerStyle = (Style)Application.Current.FindResource(typeof(MenuItem)),
+            PlacementTarget = anchor,
+            Placement = anchor == null ? System.Windows.Controls.Primitives.PlacementMode.MousePoint
+                                       : System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            VerticalOffset = anchor == null ? 0 : 5,
+            FontFamily = Face,
+            FontSize = 18 * scalePercent / 100d
+        };
         foreach (var (label, action) in actions)
         {
-            var mi = new MenuItem { Header = label, Padding = new Thickness(14, 9, 14, 9) };
+            var mi = new MenuItem { Header = label };
             mi.Click += (_, _) => action();
             m.Items.Add(mi);
         }
-        m.IsOpen = true;
+        return m;
+    }
+    void Menu(params (string label, Action command)[] actions) => BuildMenu(Invoker, actions).IsOpen = true;
+    static void ActiveIcon(Button button)
+    {
+        if (button.Content is Image image)
+        {
+            button.Content = new Border
+            {
+                Width = image.Width,
+                Height = image.Height,
+                Background = BrushOf(Accent),
+                OpacityMask = new ImageBrush(image.Source)
+            };
+        }
     }
     static Button Link(string label, Action action)
     {
@@ -135,9 +164,9 @@ internal partial class Shell
         var next = IconButton(big ? 31 : 4, "Next", Next);
         var loop = IconButton(big ? 32 : 5, "Repeat one", () => { repeat = !repeat; ChangeQueue(); });
         if (repeat)
-            loop.Background = BrushOf(Selected);
+            ActiveIcon(loop);
         if (shuffle)
-            mix.Background = BrushOf(Selected);
+            ActiveIcon(mix);
         var toggle = IconButton(big ? 30 : 3, "Play or pause", Toggle, big ? 80 : 44);
         var pause = toggle.Content;
         var play = Center(T("▶", big ? 35 : 24, 500, big ? Bg : Ink));
@@ -151,25 +180,28 @@ internal partial class Shell
     }
     StackPanel Volume()
     {
-        var mute = IconButton(23, "Mute", () => { player.IsMuted = !player.IsMuted; Render(); });
+        var mute = IconButton(23, "Mute", () => { player.IsMuted = !player.IsMuted; RefreshPlayer(); });
         mute.Opacity = player.IsMuted ? .4 : 1;
         var show = IconButton(24, "Up next", () => Navigate(page == "Queue" ? "Now" : "Queue"));
         if (page == "Queue")
-            show.Background = BrushOf(Selected);
-        return H(IconButton(22, "Playback options", () => Menu(("Add music folder…", ChooseMusic), ("Return home", () => Navigate("Home")), ("Clear upcoming tracks", () => { queue.Clear(); ChangeQueue(); }), ("Reset volume to 35%", () => { player.Volume = .35; db.Put("volume", .35); player.IsMuted = false; Render(); }))), mute, Meter(true), Gap(14), show);
+            ActiveIcon(show);
+        return H(IconButton(22, "Playback options", () => Menu(("Add music folder…", ChooseMusic), ("Return home", () => Navigate("Home")), ("Clear upcoming tracks", () => { queue.Clear(); ChangeQueue(); }), ("Reset volume to 35%", () => { player.Volume = .35; db.Put("volume", .35); player.IsMuted = false; RefreshPlayer(); }))), mute, Meter(true), Gap(14), show);
     }
     FrameworkElement Mini()
     {
         var wrapper = Rows("92", "4");
         wrapper.Background = new ImageBrush(Resource("i6")) { Stretch = Stretch.UniformToFill };
         var g = Cols("*", "a", "*");
-        var name = Cols("85", "*");
+        var name = Cols("85", "a");
         Place(name, Art(song?.Cover ?? "", 68, 1));
         var meta = V(T(song?.Title ?? "Open your music library", 20, 500), Space(4), T(song?.Artist ?? "Choose a folder or import from WMPL", 17, 400, Muted));
         meta.VerticalAlignment = VerticalAlignment.Center;
         Place(name, meta, 0, 1);
         var left = Btn(name, () => Navigate(song == null ? "Settings" : "Now"), "Now playing");
-        left.Padding = new Thickness(4, 0, 14, 0);
+        left.HorizontalAlignment = HorizontalAlignment.Left;
+        left.VerticalAlignment = VerticalAlignment.Center;
+        left.Padding = new Thickness(4, 0, 4, 0);
+        g.SizeChanged += (_, _) => meta.MaxWidth = Math.Max(40, g.ColumnDefinitions[0].ActualWidth - 104);
         Place(g, left);
         Place(g, Transport(false), 0, 1);
         var vol = Volume();
@@ -198,8 +230,8 @@ internal partial class Shell
         var album = Center(T(song.Artist + "  ·  " + song.Album, showQueue ? 20 : 26, 400, Muted));
         var title = T(song.Title, showQueue ? 36 : 50, 700);
         title.TextAlignment = TextAlignment.Center;
-        var details = V(title, Space(7), Btn(album, () => Navigate("Album", song.AlbumKey)), Space(showQueue ? 14 : 36), Meter(false, true), Space(4), times, Space(showQueue ? 14 : 23), Transport(true), Space(showQueue ? 12 : 40), Center(Volume()));
-        var cover = Btn(AlbumArt(song, side, 9), () => Navigate(showQueue ? "Now" : "Album", song.AlbumKey));
+        var details = V(title, Space(7), Center(Btn(album, () => Navigate("Album", song.AlbumKey))), Space(showQueue ? 14 : 36), Meter(false, true), Space(4), times, Space(showQueue ? 14 : 23), Transport(true), Space(showQueue ? 12 : 40), Center(Volume()));
+        var cover = Btn(AlbumArt(song, side, 9), () => Navigate(showQueue ? "Now" : "Album", song.AlbumKey), height: side, width: side);
         details.VerticalAlignment = VerticalAlignment.Center;
         if (!showQueue)
         {

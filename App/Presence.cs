@@ -154,7 +154,17 @@ internal partial class Shell
             e.Cancel = true;
             if (tray == null)
             {
-                var menu = new System.Windows.Forms.ContextMenuStrip();
+                var menu = new System.Windows.Forms.ContextMenuStrip
+                {
+                    ShowImageMargin = false,
+                    ShowCheckMargin = false,
+                    BackColor = System.Drawing.Color.FromArgb(33, 36, 43),
+                    ForeColor = System.Drawing.Color.WhiteSmoke,
+                    Renderer = new System.Windows.Forms.ToolStripProfessionalRenderer(new TrayColors())
+                    {
+                        RoundedEdges = false
+                    }
+                };
                 menu.Items.Add("Open Opacity", null, (_, _) => RestorePlayer());
                 menu.Items.Add("Play / pause", null, (_, _) => Toggle());
                 menu.Items.Add("Quit", null, (_, _) => { if (importing) { RestorePlayer(); Info("The library is still refreshing."); return; } quitting = true; Close(); });
@@ -170,6 +180,13 @@ internal partial class Shell
             Hide();
         };
         Closed += (_, _) => { presence.Dispose(); tray?.Dispose(); };
+    }
+    sealed class TrayColors : System.Windows.Forms.ProfessionalColorTable
+    {
+        public override System.Drawing.Color ToolStripDropDownBackground => System.Drawing.Color.FromArgb(33, 36, 43);
+        public override System.Drawing.Color MenuItemSelected => System.Drawing.Color.FromArgb(52, 61, 77);
+        public override System.Drawing.Color MenuItemBorder => MenuItemSelected;
+        public override System.Drawing.Color MenuBorder => System.Drawing.Color.FromArgb(64, 68, 78);
     }
     void RestorePlayer()
     {

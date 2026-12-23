@@ -7,7 +7,7 @@ internal partial class Shell
     {
         if (overlay == null)
             return;
-        ((Grid)Content).Children.Remove(overlay);
+        frame.Children.Remove(overlay);
         overlay = null;
         header.IsHitTestVisible = host.IsHitTestVisible = true;
         Keyboard.Focus(this);
@@ -50,7 +50,8 @@ internal partial class Shell
         KeyboardNavigation.SetTabNavigation(layer, KeyboardNavigationMode.Cycle);
         layer.MouseDown += (_, e) => { if (e.OriginalSource == layer) Dismiss(); };
         overlay = layer;
-        Place((Grid)Content, layer);
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(layer, true);
+        Place(frame, layer);
         if (focus != null)
         {
             focus.Focus();

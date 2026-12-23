@@ -80,6 +80,7 @@ internal partial class Shell
         rankingOrder = db.Get("ranks", rankingOrder);
         LoadLibrary();
         Configure();
+        ConnectNavigation();
         resize.Tick += (_, _) => { resize.Stop(); Render(); };
         host.SizeChanged += (_, _) => { resize.Stop(); resize.Start(); };
         typing.Tick += (_, _) => { typing.Stop(); query = search.Text.Trim(); Navigate(query == "" ? "Home" : "Search"); };
@@ -108,6 +109,11 @@ internal partial class Shell
                     Dismiss();
                     e.Handled = true;
                 }
+                return;
+            }
+            if (DesktopShortcut(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers))
+            {
+                e.Handled = true;
                 return;
             }
             if (e.OriginalSource is TextBox)
@@ -179,12 +185,8 @@ internal partial class Shell
     void Go(int dir)
     {
         var stack = dir < 0 ? back : forward;
-        if (!stack.TryPop(out var dest))
-        {
-            if (dir < 0)
-                Navigate("Home");
+        if (overlay != null || !stack.TryPop(out var dest))
             return;
-        }
         (dir < 0 ? forward : back).Push((page, detail));
         (page, detail) = dest;
         query = page == "Search" ? detail : "";
@@ -197,8 +199,37 @@ internal partial class Shell
         typing.Stop();
         typing.Start();
     }
+    Grid? playerFrame;
+    static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var node = VisualTreeHelper.GetChild(root, i);
+            if (node is T child)
+                yield return child;
+            foreach (var descendant in Descendants<T>(node))
+                yield return descendant;
+        }
+    }
+    // Keep the list, its virtualization containers, focus and scroll offset in place.
+    void RefreshPlayer()
+    {
+        if (playerFrame == null || page == "Home")
+        {
+            Render();
+            return;
+        }
+        updates.Clear();
+        playerFrame.Children.RemoveAt(0);
+        playerFrame.Children.Insert(0, Mini());
+        foreach (var line in Descendants<TrackLine>(playerFrame))
+            line.Mark(song?.Id);
+    }
     void Render()
     {
+        playerFrame = null;
+        backButton.IsEnabled = back.Count > 0;
+        forwardButton.IsEnabled = forward.Count > 0;
         updates.Clear();
         host.Children.Clear();
         Background = page is "Now" or "Queue" ? new RadialGradientBrush(Color.FromRgb(30, 44, 65), Color.FromRgb(17, 18, 21)) { Center = new Point(.34, .49), GradientOrigin = new Point(.34, .49), RadiusX = .66, RadiusY = .58 } : BrushOf(Bg);
@@ -213,7 +244,7 @@ internal partial class Shell
             PlaylistView(ref view);
             SettingsView(ref view);
             view ??= Home();
-            var frame = Rows("96", "*");
+            var frame = playerFrame = Rows("96", "*");
             Place(frame, Mini());
             Place(frame, view, 1);
             view.Margin = new Thickness(0, 34, 0, 0);
@@ -274,7 +305,7 @@ internal partial class Shell
             };
             player.Source = list;
             player.Play();
-            Render();
+            RefreshPlayer();
         }
         catch (Exception ex) { Error(ex.Message); }
     }
@@ -330,14 +361,14 @@ internal partial class Shell
             chain = null;
             player.Source = null;
         }
-        Render();
+        RefreshPlayer();
     }
     void Error(string text)
     {
         active = null;
         chain = null;
         player.Source = null;
-        Render();
+        RefreshPlayer();
         Info("Could not play this file. " + text);
     }
     void Toggle()
@@ -361,7 +392,7 @@ internal partial class Shell
             active = null;
             chain = null;
             player.Source = null;
-            Render();
+            RefreshPlayer();
             return;
         }
         if (song != null)
@@ -407,7 +438,7 @@ internal partial class Shell
     void ChangeQueue()
     {
         PrepareNext();
-        Render();
+        RefreshPlayer();
     }
     void Shuffle()
     {

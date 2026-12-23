@@ -9,8 +9,8 @@ internal sealed class Mix
     {
         var seen = Keys.ToHashSet();
         foreach (var id in incoming)
-        if (keep || seen.Add(id))
-            Keys.Add(id);
+            if (keep || seen.Add(id))
+                Keys.Add(id);
         Edited = true;
     }
     public void Move(int from, int to)
@@ -101,7 +101,7 @@ internal partial class Shell
         var tracks = Entries(m);
         var small = BodyWidth < 1100;
         var top = Cols(small ? "118" : "188", "*");
-        Place(top, Btn(Mosaic(m, small ? 100 : 160), () => CoverMenu(m), "Customize playlist"));
+        Place(top, Center(Btn(Mosaic(m, small ? 100 : 160), () => CoverMenu(m), "Customize playlist", small ? 100 : 160)));
         var controls = H(ActionButton("Play all", () =>
         {
             var available = tracks.Where(x => !x.Missing).ToArray();
@@ -202,10 +202,10 @@ internal partial class Shell
             Place(row, Mosaic(m, 48));
             Place(row, T(m.Name, 19, 500), 0, 1);
             Place(row, H(T(m.Keys.Count + " tracks", 17, 400, Muted), Gap(20), I(47)), 0, 2);
-            list.Children.Add(Btn(Pad(row, 10, 0, 16, 0), () => Append(m, items), m.Name, 72));
+            list.Children.Add(Btn(Pad(row, 10, 0, 16, 0), () => Append(m, items), m.Name, 72, surface: true));
         }
         var scroll = Scroll(list);
-        scroll.Height = Math.Min(360, Math.Max(100, ((Grid)Content).ActualHeight - 365));
+        scroll.Height = Math.Min(360, Math.Max(100, frame.ActualHeight - 365));
         var summary = Cols("74", "*");
         Place(summary, Art(a.Cover, 58));
         Place(summary, V(T(items.Length > 1 ? a.Album : a.Title, 21, 500), Space(5), T(a.AlbumArtist + "   ·   " + items.Length + " tracks", 17, 400, Muted)), 0, 1);
@@ -216,7 +216,7 @@ internal partial class Shell
     void PickSongs(Mix m)
     {
         var searchBox = Field("");
-        var panel = new Grid { Height = Math.Min(420, Math.Max(125, ((Grid)Content).ActualHeight - 297)) };
+        var panel = new Grid { Height = Math.Min(420, Math.Max(125, frame.ActualHeight - 297)) };
         var picked = new List<Song>();
         var submit = ActionButton("Add songs", () => Append(m, picked.ToArray()), true);
         void Label()
@@ -245,7 +245,7 @@ internal partial class Shell
                 Place(row, Pad(T(s.Title, 19, 500), 0, 0, 12, 0), 0, 2);
                 Place(row, T(s.Artist, 17, 400, Muted), 0, 3);
                 Place(row, T(Clock(s.Seconds), 17, 400, Muted), 0, 4);
-                var b = Btn(row, () => { }, s.Title, 64);
+                var b = Btn(row, () => { }, s.Title, 64, surface: true);
                 b.Margin = new Thickness(0, 3, 8, 3);
                 void Update()
                 {

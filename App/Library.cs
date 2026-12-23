@@ -87,8 +87,8 @@ internal sealed class Library
             return id;
         }
         foreach (var k in aliases.Keys)
-        if (items.ContainsKey(Canon(k)))
-            items.Remove(k);
+            if (items.ContainsKey(Canon(k)))
+                items.Remove(k);
         Query(db, "SELECT id,count(*),max(utc) FROM events GROUP BY id", r =>
         {
             if (items.TryGetValue(Canon(r.GetString(0)), out var s))

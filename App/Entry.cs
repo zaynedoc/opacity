@@ -35,7 +35,11 @@ internal static class Program
 internal partial class Shell : Window
 {
     readonly Player player = new();
-    readonly Grid host = new() { MaxWidth = 1420, Margin = new Thickness(48, 48, 48, 38) };
+    const double ContentWidth = 1600;
+    readonly Grid host = new() { MaxWidth = ContentWidth, Margin = new Thickness(42, 28, 42, 26) };
+    readonly Grid frame = Rows("84", "*");
+    readonly WindowChrome chrome = new() { GlassFrameThickness = new Thickness(0), ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = false, CornerRadius = new CornerRadius(0) };
+    readonly Button backButton, forwardButton;
     readonly TextBox search = Field("");
     readonly Grid header = new() { Height = 84 };
     readonly string[] args;
@@ -43,8 +47,8 @@ internal partial class Shell : Window
     {
         args = a;
         Title = "Opacity Wrap";
-        Width = Math.Max(1000, Math.Min(1640, SystemParameters.WorkArea.Width * .94));
-        Height = Math.Max(720, Math.Min(1040, SystemParameters.WorkArea.Height * .94));
+        Width = Math.Max(1000, Math.Min(1400, SystemParameters.WorkArea.Width * .94));
+        Height = Math.Max(720, Math.Min(860, SystemParameters.WorkArea.Height * .94));
         MinWidth = 1000;
         MinHeight = 720;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -54,26 +58,31 @@ internal partial class Shell : Window
         FontSize = 18;
         Icon = Resource("Mark");
         UseLayoutRounding = true;
-        WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 72, GlassFrameThickness = new Thickness(0), ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = false, CornerRadius = new CornerRadius(0) });
-        var frame = Rows("84", "*");
+        WindowChrome.SetWindowChrome(this, chrome);
+        SetScale(db.Get("uiScale", DefaultScale), save: false);
         Place(frame, header);
         Place(frame, host, 1);
-        Content = frame;
-        StateChanged += (_, _) => frame.Margin = new Thickness(WindowState == WindowState.Maximized ? 8 : 0);
+        var root = new Grid();
+        Place(root, frame);
+        Content = root;
+        StateChanged += (_, _) => root.Margin = new Thickness(WindowState == WindowState.Maximized ? 8 : 0);
         if (Environment.GetEnvironmentVariable("OPACITY_PROFILE") != null && a.Any(x => x is "--capture" or "--smoke" or "--check-player" or "--check-repeat"))
         {
             ShowInTaskbar = false;
             Opacity = 0;
             ShowActivated = false;
         }
+        backButton = HistoryButton(false);
+        forwardButton = HistoryButton(true);
         InitHeader();
         Loaded += (_, _) => Start();
         Closed += (_, _) => player.Dispose();
     }
     void InitHeader()
     {
-        var left = H(IconButton(12, "Back", () => Go(-1), 44), IconButton(13, "Forward", () => Go(1), 44),
-            Pad(Box(null, "#343740", 0, 2, 22), 6, 0, 10, 0), Btn(H(I(14), Pad(T("Library", 18, 500), 7, 0)), () => Navigate("Albums"), "Library", 40));
+        var library = Btn(H(I(14), Gap(8), T("Library", 18, 500)), () => Navigate("Albums"), "Library", 42, surface: true);
+        library.Padding = new Thickness(13, 0, 13, 0);
+        var left = H(backButton, forwardButton, Pad(Box(null, "#343740", 0, 2, 22), 7, 0), library);
         left.HorizontalAlignment = HorizontalAlignment.Left;
         left.Margin = new Thickness(22, 0, 0, 0);
         var right = H(ActionButton("Rip CD", () => Info("CD ripping is planned for the next build."), false, 16),

@@ -25,8 +25,15 @@ internal partial class Shell
                 for (int i = 0; i < 50; i++)
                     SortSongs(songs, "Most played");
                 File.AppendAllText(log, $"Same bilingual match: {en.Intersect(jp).Any()}, 50 sorts in {clock.ElapsedMilliseconds} ms\n");
+                DesktopChecks(log);
                 foreach (int width in new[] { 1920, 1000, 1280 })
                 {
+                    back.Clear();
+                    forward.Clear();
+                    page = "Home";
+                    detail = query = "";
+                    search.Clear();
+                    typing.Stop();
                     int height = width == 1920 ? 1080 : 720;
                     Width = width;
                     Height = height;

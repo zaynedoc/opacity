@@ -27,11 +27,20 @@ internal sealed class SongList : ListBox
         row.Content = build((int)item);
     }
 }
+internal sealed class TrackLine(string id, Button target, TextBlock title) : Grid
+{
+    internal void Mark(string? current)
+    {
+        target.Background = current == id ? BrushOf(Selected) : Brushes.Transparent;
+        title.Foreground = BrushOf(current == id ? Accent : Ink);
+    }
+}
+
 internal partial class Shell
 {
     string trackSort = "Title", albumSort = "Recently added";
     int recentOffset;
-    double BodyWidth => Math.Clamp(host.ActualWidth, 860, 1420);
+    double BodyWidth => Math.Clamp(host.ActualWidth, 860, ContentWidth);
     static readonly string[] tabs = { "Albums", "Tracks", "Artists", "Genres", "Playlists" };
     string[] rankingOrder = { "Artists", "Albums", "Tracks" };
     partial void NewPlaylist(Song[] add);
@@ -113,7 +122,7 @@ internal partial class Shell
     {
         var el = V(Art(s.Cover, width), Space(9), T(s.Album, 19, 500), Space(2), T(caption ?? s.AlbumArtist, 17, 400, Muted));
         el.Width = width;
-        return Btn(el, () => Album(s), s.Album + " · " + s.AlbumArtist);
+        return Center(Btn(el, () => Album(s), s.Album + " · " + s.AlbumArtist, width: width));
     }
     FrameworkElement Home()
     {
@@ -136,12 +145,12 @@ internal partial class Shell
         else
             recents.Children.Add(strip);
         var top = Card(recents, 0);
-        top.Padding = new Thickness(37, 28, 37, 32);
+        top.Padding = new Thickness(37, 20, 37, 23);
         bool wrap = BodyWidth < 1116;
         var bottom = Cols("*", "36", "*", wrap ? "0" : "36", wrap ? "0" : "*");
         Place(bottom, Rank(rankingOrder[0]));
         Place(bottom, Rank(rankingOrder[1]), 0, 2);
-        var content = V(top, Space(36), bottom);
+        var content = V(top, Space(26), bottom);
         if (wrap)
         {
             content.Children.Add(Space(30));
@@ -174,7 +183,8 @@ internal partial class Shell
         {
             var options = new[] { "Title", "Artist", "Recently added", "Most played", "Duration" };
             Menu(options.Select(x => (x, (Action)(() => { if (page == "Tracks") trackSort = x; else albumSort = x; Render(); }))).ToArray());
-        }, "Sort options", 42);
+        }, "Sort options", 42, surface: true);
+        sort.Padding = new Thickness(12, 0, 12, 0);
         return Pair(row, sort);
     }
     FrameworkElement Collection(IEnumerable<Song> collection, double width, int cols = 6, bool years = false)
@@ -240,7 +250,6 @@ internal partial class Shell
         FrameworkElement Row(int i)
         {
             var s = items[i];
-            var current = s.Id == song?.Id;
             var row = LineGrid();
             row.Height = 63;
             if (album)
@@ -254,15 +263,15 @@ internal partial class Shell
             }
             else
                 Place(row, Art(s.Cover, 46, 4));
-            Place(row, Pad(T(s.Title, 19, 500, current ? Accent : Ink), 0, 0, 13, 0), 0, 1);
+            var title = T(s.Title, 19, 500);
+            Place(row, Pad(title, 0, 0, 13, 0), 0, 1);
             Place(row, Pad(T(album ? s.Original : s.Artist, 17, 400, Muted), 0, 0, 12, 0), 0, 2);
             if (!album)
                 Place(row, Pad(T(s.Album, 17, 400, Muted), 0, 0, 12, 0), 0, 3);
             Place(row, Center(T(s.Missing ? "Missing" : Clock(s.Seconds), 17, 400, Muted)), 0, album ? 3 : 4);
-            var button = Btn(row, () => Play(items, i), s.Title + " · " + s.Plays + " listens");
-            if (current)
-                button.Background = BrushOf(Selected);
-            var line = new Grid();
+            var button = Btn(row, () => Play(items, i), s.Title + " · " + s.Plays + " listens", 63, surface: true);
+            var line = new TrackLine(s.Id, button, title);
+            line.Mark(song?.Id);
             Place(line, button);
             var dots = IconButton(37, "Track options", () => TrackMenu(items, i, playlist));
             dots.HorizontalAlignment = HorizontalAlignment.Right;
@@ -293,7 +302,7 @@ internal partial class Shell
         var a = items[0];
         var cover = Math.Min(434, Math.Floor(BodyWidth * .32) - 18);
         var actions = new[] { ActionButton("Play album", () => Play(items), true), ActionButton("Add to playlist", () => AddToList(items)) };
-        var side = V(AlbumArt(a, cover, 10), Space(20), T(a.Album, 38, 700), Space(6), Btn(T(a.AlbumArtist, 23, 500), () => Navigate("Artists", a.AlbumArtist)), Space(12),
+        var side = V(AlbumArt(a, cover, 10), Space(20), T(a.Album, 38, 700), Space(6), LeftAligned(Btn(T(a.AlbumArtist, 23, 500), () => Navigate("Artists", a.AlbumArtist))), Space(12),
             T(string.Join("   ·   ", new[] { a.Year, a.Genre, $"{items.Length} tracks", Len(items) }.Where(x => x.Length > 0)), 17, 400, Muted), Space(22),
             cover < 350 ? V(actions[0], Space(8), actions[1]) : H(actions[0], Gap(10), actions[1]));
         var body = Cols((cover + 18).ToString(), "30", "*");
@@ -306,7 +315,7 @@ internal partial class Shell
         var left = V();
         foreach (var (name, n) in entries)
         {
-            var b = Btn(Pad(Pair(T(name, 19, 500, name == selected ? Accent : Ink), T(n.ToString(), 16, 400, Muted)), 15, 0), () => choose(name), name, 56);
+            var b = Btn(Pad(Pair(T(name, 19, 500, name == selected ? Accent : Ink), T(n.ToString(), 16, 400, Muted)), 15, 0), () => choose(name), name, 56, surface: true);
             if (name == selected)
                 b.Background = BrushOf(Selected);
             left.Children.Add(b);

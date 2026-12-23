@@ -67,7 +67,7 @@ internal partial class Shell
     {
         if (page != "Settings")
             return;
-        var light = Btn(Center(T("Light", 17, 400, Muted)), () => Info("Light theme is planned for a later release."), "Light theme (planned)", 40, 100);
+        var light = Btn(Center(T("Light", 17, 400, Muted)), () => Info("Light theme is planned for a later release."), "Light theme (planned)", 40, 100, surface: true);
         var dark = Box(Center(T("Dark", 17, 500, Accent)), Selected, 7, 100, 40);
         var theme = Box(Pad(H(light, dark), 3, 3), "#17191D", 9);
         theme.BorderThickness = new Thickness(1);
@@ -104,7 +104,7 @@ internal partial class Shell
         var stack = V(T("Settings", 38, 700));
         if (songs.Count == 0)
             stack.Children.Add(sources);
-        stack.Children.Add(V(Heading("Appearance"), Group(Setting("Theme", theme)), Heading("Discord Rich Presence"), settings, Heading("Library data"), data));
+        stack.Children.Add(V(Heading("Appearance"), Group(Setting("Theme", theme), Setting("Interface size", ScaleControls(), "Use Ctrl + or Ctrl − to zoom. Ctrl 0 resets to 75%.", 90)), Heading("Discord Rich Presence"), settings, Heading("Library data"), data));
         if (songs.Count > 0)
             stack.Children.Add(sources);
         view = Scroll(stack);

@@ -1,0 +1,140 @@
+using System.Windows.Controls.Primitives;
+using System.Windows.Shell;
+namespace Opal;
+
+internal partial class Shell
+{
+    // Called only for --capture with an explicit test profile. No audio or global input.
+    void DesktopChecks(string log)
+    {
+        void Check(bool condition, string name)
+        {
+            if (!condition)
+                throw new InvalidOperationException(name);
+            File.AppendAllText(log, "PASS " + name + "\n");
+        }
+        void Click(Button button)
+        {
+            if (!button.IsEnabled)
+                throw new InvalidOperationException("Disabled " + button.ToolTip);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+            UpdateLayout();
+        }
+        void SideButton(MouseButton side)
+        {
+            var e = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, side)
+            {
+                RoutedEvent = Mouse.PreviewMouseDownEvent
+            };
+            host.RaiseEvent(e);
+            UpdateLayout();
+        }
+        bool Hit(Button button)
+        {
+            Point center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2), this);
+            var current = InputHitTest(center) as DependencyObject;
+            while (current != null && current != button)
+                current = VisualTreeHelper.GetParent(current);
+            return current == button && WindowChrome.GetIsHitTestVisibleInChrome(button);
+        }
+
+        UpdateLayout();
+        Check(!backButton.IsEnabled && !forwardButton.IsEnabled && page == "Home", "initial history disabled");
+        var library = Descendants<Button>(header).Single(b => b.ToolTip as string == "Library");
+        Click(library);
+        Check(page == "Albums" && Hit(backButton) && !forwardButton.IsEnabled, "Library and clickable Back");
+        Check(Math.Abs(library.Padding.Left - library.Padding.Right) < .01, "Library has equal padding");
+        Click(backButton);
+        Check(page == "Home" && !backButton.IsEnabled && Hit(forwardButton), "Back and clickable Forward");
+        Click(forwardButton);
+        Check(page == "Albums" && !forwardButton.IsEnabled, "Forward");
+        SideButton(MouseButton.XButton1);
+        Check(page == "Home" && forwardButton.IsEnabled, "mouse XButton1");
+        SideButton(MouseButton.XButton2);
+        Check(page == "Albums" && backButton.IsEnabled, "mouse XButton2");
+        DesktopShortcut(Key.Left, ModifierKeys.Alt);
+        Check(page == "Home", "Alt+Left");
+        DesktopShortcut(Key.Right, ModifierKeys.Alt);
+        Check(page == "Albums", "Alt+Right");
+        NavigationCommands.BrowseBack.Execute(null, this);
+        Check(page == "Home", "browser command");
+        search.Text = query = "Eve";
+        typing.Stop();
+        Navigate("Search");
+        Navigate("Settings");
+        Click(backButton);
+        Check(page == "Search" && search.Text == "Eve" && forwardButton.IsEnabled, "search restored");
+        Navigate("Tracks");
+        Check(!forwardButton.IsEnabled && !typing.IsEnabled, "new route discards future history");
+        int initial = scalePercent;
+        foreach (int percent in new[] { 70, 75, 85, 100 })
+        {
+            SetScale(percent, save: false);
+            UpdateLayout();
+            var box = (Border)header.Children[1];
+            var right = (FrameworkElement)header.Children[2];
+            var edge = box.TranslatePoint(new Point(box.ActualWidth, 0), header).X;
+            Check(edge < right.TranslatePoint(new Point(), header).X && Hit(backButton), $"layout and Back at {percent}%");
+        }
+        SetScale(initial, save: false);
+        UpdateLayout();
+
+        var menu = BuildMenu(null, ("Add music folder…", () => { }
+        ), ("Return home", () => { }
+        ),
+            ("Clear upcoming tracks", () => { }
+        ), ("Reset volume to 35%", () => { }
+        ));
+        menu.Measure(new Size(500, 500));
+        menu.Arrange(new Rect(menu.DesiredSize));
+        menu.UpdateLayout();
+        Check(Descendants<MenuItem>(menu).Count() == 4 && Descendants<TextBlock>(menu).Any(),
+            "popup items use the custom template");
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(menu.ActualWidth), (int)Math.Ceiling(menu.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(menu);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bitmap));
+        using (var stream = File.Create(Path.Combine(Program.Root, "Menu.png")))
+            png.Save(stream);
+
+        if (songs.Count == 0)
+            return;
+        var album = songs.GroupBy(s => s.AlbumKey).MaxBy(g => g.Count())!;
+        Navigate("Album", album.Key);
+        UpdateLayout();
+        var list = Descendants<SongList>(host).Single();
+        var scroller = Descendants<ScrollViewer>(list).First();
+        scroller.ScrollToVerticalOffset(440);
+        UpdateLayout();
+        var offset = scroller.VerticalOffset;
+        var rows = Descendants<TrackLine>(list).ToArray();
+        double[] Locations() => rows.Select(r => r.TranslatePoint(new Point(), host).Y).ToArray();
+        var positions = Locations();
+        var original = song;
+        song = AlbumSongs(album.Key)[Math.Min(album.Count() - 1, 9)];
+        RefreshPlayer();
+        UpdateLayout();
+        Check(list == Descendants<SongList>(host).Single() && scroller.VerticalOffset == offset &&
+            rows.Length > 0 && positions.SequenceEqual(Locations()), $"track rows fixed at scroll offset {offset}");
+        var thumb = Descendants<Thumb>(scroller).FirstOrDefault(x => x.IsVisible);
+        if (thumb != null)
+        {
+            var mark = Descendants<Border>(thumb).First(b => b.Name == "rail");
+            Check(mark.Width <= 6 && thumb.ActualWidth > mark.Width, "slim thumb with larger pointer area");
+        }
+        song = original;
+        Navigate("Now");
+        UpdateLayout();
+        var play = Descendants<Button>(host).First(b => b.ToolTip as string == "Play or pause");
+        Check(play.ActualHeight == play.ActualWidth && play.FocusVisualStyle == FindResource("RoundFocus"),
+            "circular keyboard focus for Play");
+        Check(play.InputHitTest(new Point(1, 1)) == null &&
+            play.InputHitTest(new Point(play.ActualWidth / 2, play.ActualHeight / 2)) != null,
+            "play circle excludes square corners");
+        Navigate("Tracks");
+        UpdateLayout();
+        var trackThumb = Descendants<Thumb>(host).FirstOrDefault(t => t.IsVisible);
+        if (trackThumb != null)
+            Check(trackThumb.ActualHeight >= 32, "minimum thumb length on long lists");
+    }
+}

@@ -1,0 +1,99 @@
+namespace Opal;
+
+internal partial class Shell
+{
+    // All measurements below the frame use design units. WPF applies monitor DPI separately.
+    const int DefaultScale = 75;
+    int scalePercent;
+    void SetScale(int percent, bool save = true)
+    {
+        percent = Math.Clamp(percent, 70, 100);
+        if (scalePercent == percent)
+            return;
+        scalePercent = percent;
+        double factor = percent / 100d;
+        frame.LayoutTransform = new ScaleTransform(factor, factor);
+        chrome.CaptionHeight = header.Height * factor - chrome.ResizeBorderThickness.Top;
+        if (save)
+        {
+            db.Put("uiScale", percent);
+            // Even when the body is at its maximum width the percentage label must update.
+            resize.Stop();
+            resize.Start();
+        }
+    }
+    FrameworkElement ScaleControls()
+    {
+        var less = ActionButton("−", () => SetScale(scalePercent - 5));
+        var more = ActionButton("+", () => SetScale(scalePercent + 5));
+        less.IsEnabled = scalePercent > 70;
+        more.IsEnabled = scalePercent < 100;
+        less.ToolTip = "Zoom out (Ctrl+−)";
+        more.ToolTip = "Zoom in (Ctrl++)";
+        System.Windows.Automation.AutomationProperties.SetName(less, "Zoom out");
+        System.Windows.Automation.AutomationProperties.SetName(more, "Zoom in");
+        var label = Center(T(scalePercent + "%", 18, 500));
+        label.TextAlignment = TextAlignment.Center;
+        label.Width = 86;
+        return H(less, label, more, Gap(12), ActionButton("Reset", () => SetScale(DefaultScale)));
+    }
+
+    Button HistoryButton(bool next)
+    {
+        // Use a full-opacity vector. The button template applies disabled opacity exactly once.
+        var glyph = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse(next ? "M1,10 H24 M15,1 L24,10 15,19" : "M24,10 H1 M10,1 L1,10 10,19"),
+            Stroke = BrushOf(Ink),
+            StrokeThickness = 2.25,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+            Width = 27,
+            Height = 23,
+            Margin = new Thickness(1, 2, 0, 0)
+        };
+        var button = Btn(glyph, () => Go(next ? 1 : -1), next ? "Forward (Alt+Right)" : "Back (Alt+Left)", 44, 44);
+        button.IsEnabled = false;
+        button.HorizontalContentAlignment = HorizontalAlignment.Center;
+        return button;
+    }
+    void ConnectNavigation()
+    {
+        CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseBack,
+            (_, e) => { Go(-1); e.Handled = true; },
+            (_, e) => { e.CanExecute = overlay == null && back.Count > 0; e.Handled = true; }));
+        CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseForward,
+            (_, e) => { Go(1); e.Handled = true; },
+            (_, e) => { e.CanExecute = overlay == null && forward.Count > 0; e.Handled = true; }));
+        PreviewMouseDown += (_, e) =>
+        {
+            if (e.ChangedButton is not (MouseButton.XButton1 or MouseButton.XButton2))
+                return;
+            e.Handled = true;
+            if (overlay == null)
+                Go(e.ChangedButton == MouseButton.XButton1 ? -1 : 1);
+        };
+        PreviewMouseUp += (_, e) =>
+        {
+            if (e.ChangedButton is MouseButton.XButton1 or MouseButton.XButton2)
+                e.Handled = true;
+        };
+    }
+    bool DesktopShortcut(Key key, ModifierKeys modifiers)
+    {
+        if (key == Key.BrowserBack || (modifiers == ModifierKeys.Alt && key == Key.Left))
+            Go(-1);
+        else if (key == Key.BrowserForward || (modifiers == ModifierKeys.Alt && key == Key.Right))
+            Go(1);
+        else if (modifiers == ModifierKeys.Control && key is Key.OemPlus or Key.Add)
+            SetScale(scalePercent + 5);
+        else if (modifiers == ModifierKeys.Control && key is Key.OemMinus or Key.Subtract)
+            SetScale(scalePercent - 5);
+        else if (modifiers == ModifierKeys.Control && key is Key.D0 or Key.NumPad0)
+            SetScale(DefaultScale);
+        else
+            return false;
+        return true;
+    }
+}
