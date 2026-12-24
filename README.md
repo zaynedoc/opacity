@@ -1,6 +1,6 @@
 # Opacity Wrap
 
-Version 0.4.0 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
+Version 0.4.1 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
 
 ## Start listening
 
@@ -55,6 +55,8 @@ Home uses lifetime rankings. Each legacy track contributes its cumulative count 
 Windows uses `App/Assets/Mark.ico` for the executable, taskbar and tray. Its 17 sizes (16–256 px) come from `Branding/container.svg`. Keep the original PNG and SVG exports in `Branding` outside the app package. The combination mark is for promotion only. The wordmark uses Zalando Sans Extra Light.
 
 ## Development
+
+To tune the **Up next** card, change `QueueCardOpacity` in `App/PlayerView.cs` and rebuild. The default is `0.09` (9%). Try `0.06` for more transparency or `0.12` for a stronger card. Only the gradient changes.
 
 Use the .NET 10 SDK on Windows with Windows media components available. Run `dotnet build Opacity.slnx` and `dotnet run --project App`. Run `./publish.ps1` in PowerShell to publish a self-contained x64 executable. Its three optional signing parameters refer to local SignTool, the Artifact Signing client library and the signing metadata file. Keep credentials and signing configuration outside the repository.
 

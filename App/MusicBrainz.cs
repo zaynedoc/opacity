@@ -16,7 +16,7 @@ internal sealed class MusicBrainz(string root)
     static DateTime next;
     static MusicBrainz()
     {
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("OpacityWrap/0.4.0 (https://github.com/zaynedoc/opacity)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("OpacityWrap/0.4.1 (https://github.com/zaynedoc/opacity)");
     }
     async Task<string> Get(string url, bool art, CancellationToken token)
     {

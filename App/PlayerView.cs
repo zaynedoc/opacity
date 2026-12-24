@@ -212,6 +212,33 @@ internal partial class Shell
         Place(wrapper, meter, 1);
         return wrapper;
     }
+    // Queue background only. Lower values reveal more of the player behind it.
+    const double QueueCardOpacity = 0.09;
+    const double QueueRowHeight = 88, QueueArtSize = 60;
+
+    Border QueueCard(double width)
+    {
+        const double inset = 30;
+        // The first cover is centered in its row, so its own inset counts toward the lower gap.
+        const double headerGap = inset - (QueueRowHeight - QueueArtSize) / 2;
+        var actions = Pair(T("Up next", 32, 600), Link("Clear queue", () => { queue.Clear(); ChangeQueue(); }));
+        actions.Height = 46;
+        var body = Rows("a", "*");
+        Place(body, Pad(actions, 6, 0, 8, headerGap));
+        if (queue.Count == 0)
+            Place(body, Center(T("Queue is empty", 18, 400, Muted)), 1);
+        else
+            Place(body, QueueList(width), 1);
+
+        var card = Box(body);
+        card.Padding = new Thickness(32, inset, 32, 24);
+        card.Background = new LinearGradientBrush(Colors.White, Color.FromRgb(205, 205, 205), 90)
+        {
+            Opacity = QueueCardOpacity
+        };
+        return card;
+    }
+
     FrameworkElement FullPlayer(bool showQueue)
     {
         double w = Math.Max(860, host.ActualWidth), h = Math.Max(460, host.ActualHeight);
@@ -241,16 +268,7 @@ internal partial class Shell
             var left = V(Center(cover), Space(h > 850 ? 33 : 23), details);
             left.VerticalAlignment = VerticalAlignment.Center;
             Place(panel, Scroll(left));
-            var top = Cols("*", "a");
-            Place(top, T("Up next", 32, 700));
-            Place(top, Link("Clear queue", () => { queue.Clear(); ChangeQueue(); }), 0, 1);
-            var body = Rows("58", "*");
-            Place(body, top);
-            if (queue.Count == 0)
-                Place(body, Center(T("Queue is empty", 18, 400, Muted)), 1);
-            else
-                Place(body, QueueList(w), 1);
-            Place(panel, Pad(Card(body, 33), Math.Min(72, w * .045), 0, 0, 0), 0, 1);
+            Place(panel, Pad(QueueCard(w), Math.Min(72, w * .045), 0, 0, 0), 0, 1);
         }
         return panel;
     }
@@ -266,10 +284,10 @@ internal partial class Shell
         {
             var item = items[index];
             var row = Cols("39", "77", "*", "74", "42");
-            row.Height = 88;
+            row.Height = QueueRowHeight;
             row.Background = Brushes.Transparent;
             Place(row, Grip());
-            Place(row, Art(item.Cover, 60), 0, 1);
+            Place(row, Art(item.Cover, QueueArtSize), 0, 1);
             var labels = V(T(item.Title, width < 1100 ? 17 : 20, 500), Space(4), T(item.Artist, 17, 400, Muted));
             labels.VerticalAlignment = VerticalAlignment.Center;
             Place(row, Btn(Pad(labels, 0, 0, 14, 0), () => PlayQueued(index)), 0, 2);

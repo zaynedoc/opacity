@@ -306,6 +306,16 @@ internal partial class Shell
             Render();
             UpdateLayout();
             SongList VisibleList() => Descendants<SongList>(host).Single();
+            var queueCard = (Border)((Grid)VisibleList().Parent).Parent;
+            var heading = Descendants<TextBlock>(queueCard).Single(t => t.Text == "Up next");
+            var firstRow = (ListBoxItem)VisibleList().ItemContainerGenerator.ContainerFromIndex(0);
+            var artwork = Descendants<Border>(firstRow).First(b => b.Width == QueueArtSize && b.Height == QueueArtSize);
+            double above = heading.TranslatePoint(new Point(), queueCard).Y;
+            double below = artwork.TranslatePoint(new Point(), queueCard).Y - above - heading.ActualHeight;
+            Check(Math.Abs(above - below) <= 2, $"balanced Up next spacing ({above:F1} above, {below:F1} below)");
+            Check(queueCard.Opacity == 1 && queueCard.Background is LinearGradientBrush fill &&
+                fill.Opacity == QueueCardOpacity && heading.Opacity == 1 && artwork.Opacity == 1,
+                "queue transparency applies to the background alone");
             static Point Handle(SongList view, int index)
             {
                 var container = (ListBoxItem)view.ItemContainerGenerator.ContainerFromIndex(index);
