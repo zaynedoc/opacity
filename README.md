@@ -1,6 +1,6 @@
 # Opacity Wrap
 
-Version 0.3.0 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
+Version 0.3.1 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
 
 ## Start listening
 
@@ -42,6 +42,10 @@ The library and cache live in %LOCALAPPDATA%\Opacity. Close Opacity completely b
 
 Home uses lifetime rankings. Each legacy track contributes its cumulative count once, with moves linked by default. Review automatic links in Settings. Snapshots provide intervals, never invented listening timestamps. New Opacity listens require natural completion and at least half of the unique recording played. The event uses UTC at completion. Opacity does not write listens back to WMPL.
 
+## Branding
+
+Windows uses `App/Assets/Mark.ico` for the executable, taskbar and tray. Its 17 sizes (16–256 px) come from `Branding/container.svg`. Keep the original PNG and SVG exports in `Branding` outside the app package. The combination mark is for promotion only. The wordmark uses Zalando Sans Extra Light.
+
 ## Development
 
 Use the .NET 10 SDK on Windows with Windows media components available. Run `dotnet build Opacity.slnx` and `dotnet run --project App`. Run `./publish.ps1` in PowerShell to publish a self-contained x64 executable. Its three optional signing parameters refer to local SignTool, the Artifact Signing client library and the signing metadata file. Keep credentials and signing configuration outside the repository.
@@ -56,4 +60,4 @@ CD encoding and verification use [CUETools.Codecs and CUETools.Codecs.FLAKE](htt
 
 ## Scope
 
-This build implements phases 1–9. The detailed logistics page and light theme are not included. Playback formats depend on installed Windows codecs. The icon is temporary. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.
+This build implements phases 1–9. The detailed logistics page and light theme are not included. Playback formats depend on installed Windows codecs. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.

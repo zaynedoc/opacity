@@ -59,7 +59,6 @@ internal partial class Shell : Window
         Foreground = BrushOf(Ink);
         FontFamily = Face;
         FontSize = 18;
-        Icon = Resource("Mark");
         UseLayoutRounding = true;
         WindowChrome.SetWindowChrome(this, chrome);
         header.Height = HeaderHeight;
