@@ -1,6 +1,6 @@
 # Opacity Wrap
 
-Version 0.3.1 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
+Version 0.4.0 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
 
 ## Start listening
 
@@ -9,13 +9,21 @@ Version 0.3.1 for Windows x64. Open Opacity.exe to use the standalone player. Wi
 * Space toggles playback. Ctrl+F focuses search. Home returns to rankings. Escape closes a dialog or goes back. Use the Up next button to view the queue. Drag the six dots beside a track to reorder it, or use Move up and Move down in the track menu. Hold near a list edge to scroll and press Escape to cancel a drag. Playlists use the same controls.
 * In a playlist, **Shuffle** starts a randomized copy of the available tracks. **Play all** starts at the top in saved order. Both keep duplicate entries and leave the playlist unchanged.
 * **Repeat list** loops the current album, playlist or queue from its first track, even when you start partway through. It keeps the current shuffle order and queue edits. Turn it off to stop after the last track.
-* Home, Library, Settings and Rip CD are at the top left. The active section turns white. Use the arrows beside Search, mouse side buttons, browser keys or Alt+Left and Alt+Right to navigate page history, including search queries.
+* Home, Library, Listening stats, Settings and Rip CD are at the top left. The active section turns white. Use the arrows beside Search, mouse side buttons, browser keys or Alt+Left and Alt+Right to navigate page history, including search queries.
 * **Settings → Appearance → Home layout → Edit layout** lets you choose which ranking appears first or reset the order. Your choice is saved and Home opens with the new layout.
 * **Settings → Appearance → Interface size** changes the desktop scale in 5% increments from 70% to 100%. Ctrl+Plus and Ctrl+Minus adjust it. Ctrl+0 restores the 75% default. Windows display scaling applies separately.
 * **Settings → Appearance → Scroll speed** adjusts the mouse wheel across Opacity from 50% to 200% in 10-point steps. Choose 100% for the original speed or Reset for 120%. Changes are saved automatically and leave Windows settings alone.
 * Imported lists keep their order. Editing one makes it independent of WMPL updates. Use the cover or options menu for a description and custom image. Duplicate entries are allowed.
 * Discord sharing and closing to the tray start off. Set an application ID or reuse Wrap's configuration. No music is uploaded. The client sends title, artist, artwork key, album and playback state to Discord only with sharing enabled.
 * Settings exports UTF-8 CSV. The optional WMPL_WRAP_DATA environment variable selects the default Wrap data folder. The application also checks the user's source/repos/media-player/Legacy-WMP-Logger/data folder on first setup.
+
+## Listening stats
+
+Select the bar chart beside Library. Choose a day, Monday–Sunday week, month, year, all time or inclusive custom range. Arrows move one period at a time. Select a chart bar to explore a shorter range. Hover for the value. The comparison uses the preceding calendar period or an equally long custom range.
+
+Switch between listens and estimated listening time (track length multiplied by plays). Choose Tracks, Albums or Artists and select a row for its activity and history. Artists are grouped by album artist as on Home. The History tab shows Opacity completion times and WMPL snapshot intervals in local time.
+
+WMPL increases are grouped by the date of the ending snapshot, following WMPL Wrap. A snapshot time indicates when the count was observed. Only increases above the previous highest count qualify, including across linked paths. First observations and any additional counts without an interval are lifetime only. They contribute to all-time rankings and totals but never appear on a dated chart.
 
 ## Rip an audio CD
 
@@ -60,4 +68,4 @@ CD encoding and verification use [CUETools.Codecs and CUETools.Codecs.FLAKE](htt
 
 ## Scope
 
-This build implements phases 1–9. The detailed logistics page and light theme are not included. Playback formats depend on installed Windows codecs. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.
+This build implements phases 1–10. Light theme is pending. Playback formats depend on installed Windows codecs. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.

@@ -1,7 +1,7 @@
 using Microsoft.Data.Sqlite;
 namespace Opal;
 
-internal sealed class Library
+internal sealed partial class Library
 {
     public readonly string Root;
     static Library() => SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
@@ -90,18 +90,19 @@ internal sealed class Library
         }
         Put(EditsKey, edits);
     }
+    static string Canonical(string id, Dictionary<string, string> aliases)
+    {
+        for (int i = 0; i < aliases.Count && aliases.TryGetValue(id, out var next); i++)
+            id = next;
+        return id;
+    }
     public List<Song> Load()
     {
         using var db = Open();
         var items = new Dictionary<string, Song>();
         Query(db, "SELECT data FROM songs", r => { var x = JsonSerializer.Deserialize<Song>(r.GetString(0), Options)!; items[x.Id] = x; });
         var aliases = Links().Where(l => l.Accepted).ToDictionary(l => l.Old, l => l.New);
-        string Canon(string id)
-        {
-            for (int i = 0; i < aliases.Count && aliases.TryGetValue(id, out var n); i++)
-                id = n;
-            return id;
-        }
+        string Canon(string id) => Canonical(id, aliases);
         foreach (var k in aliases.Keys)
             if (items.ContainsKey(Canon(k)))
                 items.Remove(k);

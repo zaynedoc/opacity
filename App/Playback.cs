@@ -165,6 +165,7 @@ internal partial class Shell
     }
     void LoadLibrary()
     {
+        listening = null;
         songs = db.Load();
         song = songs.FirstOrDefault(x => x.Id == song?.Id) ?? (active != null ? song : songs.Where(x => !x.Missing).MaxBy(x => x.Recent));
         ReloadLists();
@@ -236,7 +237,7 @@ internal partial class Shell
     void RefreshPlayer()
     {
         if (page == "Rip") return;
-        if (playerFrame == null || page == "Home")
+        if (playerFrame == null || page == "Home" || (page == "Stats" && listening == null))
         {
             Render();
             return;
@@ -426,6 +427,7 @@ internal partial class Shell
             {
                 var match = songs.FirstOrDefault(x => x.Id == song.Id) ?? song;
                 match.Local++;
+                listening = null;
                 match.Recent = utc;
                 RecordPlaylistPlay(utc);
             }

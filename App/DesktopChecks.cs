@@ -43,6 +43,7 @@ internal partial class Shell
         Button HeaderButton(string label) => Descendants<Button>(header).Single(b => b.ToolTip as string == label);
         var home = HeaderButton("Home");
         var library = HeaderButton("Library");
+        var stats = HeaderButton("Listening stats");
         var settings = HeaderButton("Settings");
         var rip = HeaderButton("Rip CD");
         Check(rip.Parent == settings.Parent && rip.Opacity == .4 && rip.Style == settings.Style &&
@@ -53,7 +54,7 @@ internal partial class Shell
         static bool Active(Button b) => b.Opacity == 1 && b.Foreground is SolidColorBrush brush && brush.Color == Colors.White;
         Check(Active(home) && library.Opacity == .4 && settings.Opacity == .4 && backButton.Opacity == .4,
             "Home active and unavailable actions muted");
-        Check(new[] { home, library, settings, rip }.All(b => b.Content is FrameworkElement { Width: 26, Height: 26 }
+        Check(new[] { home, library, stats, settings, rip }.All(b => b.Content is FrameworkElement { Width: 26, Height: 26 }
             && b.Width == 46 && b.Height == 46), "equal navigation icons and targets");
         Click(library);
         Check(page == "Albums" && Hit(backButton) && !forwardButton.IsEnabled, "Library and clickable Back");
@@ -102,7 +103,7 @@ internal partial class Shell
             var middle = (Grid)header.Children[1];
             var box = (Border)middle.Children[2];
             double X(FrameworkElement element) => element.TranslatePoint(new Point(), header).X;
-            Check(new[] { home, library, settings, rip, backButton, forwardButton }.All(b =>
+            Check(new[] { home, library, stats, settings, rip, backButton, forwardButton }.All(b =>
                 b.Content is System.Windows.Shapes.Path { StrokeThickness: 2, Width: 26, Height: 26, Stretch: Stretch.None }),
                 $"uniform navigation stroke at {percent}%");
             var house = (System.Windows.Shapes.Path)home.Content;
@@ -114,11 +115,11 @@ internal partial class Shell
             Check(Math.Abs(homeCorner.X - homeCorner.Y) < 1, $"equal Home margins at {percent}%");
             var glyph = (FrameworkElement)close.Content;
             Point corner = glyph.TranslatePoint(new Point(glyph.ActualWidth, 0), header);
-            Check(X(home) < X(library) && X(library) < X(settings) && Math.Abs(X(rip) - X(settings) - (X(settings) - X(library))) < 1.5
+            Check(X(home) < X(library) && X(library) < X(stats) && X(stats) < X(settings) && Math.Abs(X(rip) - X(settings) - (X(settings) - X(stats))) < 1.5
                 && X(rip) + rip.ActualWidth < X(backButton)
                 && X(backButton) < X(forwardButton) && X(forwardButton) + forwardButton.ActualWidth < X(box)
                 && X(box) + box.ActualWidth < X((FrameworkElement)header.Children[2]) && search.ActualWidth > 250
-                && Hit(backButton) && Hit(home) && Hit(library) && Hit(settings) && Hit(rip) && Hit(close) && Hit(maximize),
+                && Hit(backButton) && Hit(home) && Hit(library) && Hit(stats) && Hit(settings) && Hit(rip) && Hit(close) && Hit(maximize),
                 $"minimum-width header at {percent}%");
             Check(Math.Abs(header.ActualWidth - corner.X - corner.Y) < 2 && close.ActualHeight == close.ActualWidth,
                 $"equal Close margins at {percent}%");

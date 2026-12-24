@@ -8,7 +8,7 @@ internal partial class Shell
     {
         if (!args.Contains("--capture"))
             return;
-        Dispatcher.InvokeAsync(() =>
+        Dispatcher.InvokeAsync(async () =>
         {
             var root = (Grid)Content;
             var log = Path.Combine(Program.Root, "checks.txt");
@@ -26,6 +26,13 @@ internal partial class Shell
                     SortSongs(songs, "Most played");
                 File.AppendAllText(log, $"Same bilingual match: {en.Intersect(jp).Any()}, 50 sorts in {clock.ElapsedMilliseconds} ms\n");
                 DesktopChecks(log);
+                statsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (page != "Stats" || listening == null || statsButton.Opacity != 1)
+                    throw new InvalidOperationException("Stats navigation failed.");
+                var entries = (await listening).Entries;
+                if (entries.Sum(e => e.Count) != songs.Sum(s => s.Plays))
+                    throw new InvalidOperationException("Listening totals differ from Home.");
+                File.AppendAllText(log, $"PASS {entries.Sum(e => e.Count)} listens, {entries.Where(e => e.At != null).Sum(e => e.Count)} dated, {listening.Result.Baseline} baseline\n");
                 foreach (int width in new[] { 1920, 1000, 1280 })
                 {
                     back.Clear();
@@ -72,9 +79,32 @@ internal partial class Shell
                         using var file = File.Create(Path.Combine(Program.Root, width + "-" + name + ".png"));
                         png.Save(file);
                     }
+                    Navigate("Stats");
+                    Capture("Stats");
+                    if (entries.FirstOrDefault(x => x.At.HasValue) is { } recorded)
+                    {
+                        void ClickStats(string tooltip)
+                        {
+                            var button = Descendants<Button>(host).Single(b => b.ToolTip as string == tooltip);
+                            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                            Layout();
+                        }
+                        ClickStats("Show history");
+                        SetPeriod(ListeningRange.At("Month", recorded.At!.Value));
+                        Capture("History");
+                        ClickStats("Show albums");
+                        ClickStats("Rank by listening time");
+                        if (!byTime || statsTab != "Albums") throw new InvalidOperationException("Stats filters failed.");
+                        SetPeriod(ListeningRange.Lifetime);
+                        Capture("AlbumStats");
+                        Navigate("Stats", "Artists/" + recorded.Track.AlbumArtist);
+                        Capture("ArtistStats");
+                        byTime = false;
+                        statsTab = "Tracks";
+                    }
                     if (songs.Count == 0)
                     {
-                        Render();
+                        Navigate("Home");
                         Capture("Empty");
                         Navigate("Settings");
                         Capture("Settings");

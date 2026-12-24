@@ -41,7 +41,7 @@ internal partial class Shell : Window
     readonly Grid frame = Rows("a", "*");
     readonly WindowChrome chrome = new() { GlassFrameThickness = new Thickness(0), ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = false, CornerRadius = new CornerRadius(0) };
     readonly Button backButton, forwardButton;
-    readonly Button homeButton, libraryButton, settingsButton;
+    readonly Button homeButton, libraryButton, statsButton, settingsButton;
     readonly TextBox search = Field("");
     readonly Border searchIcon = MaskedIcon(I(15));
     readonly Grid header = Cols("a", "*", "a");
@@ -93,6 +93,7 @@ internal partial class Shell : Window
             () => Navigate("Home"));
         libraryButton = GlyphButton("Library", "M4,3 H10 L13,6 H22 Q24,6 24,8 V21 Q24,23 22,23 H4 Q2,23 2,21 V5 Q2,3 4,3 Z M8,17 H18",
             () => Navigate("Albums"));
+        statsButton = GlyphButton("Listening stats", "M3,22 V15 H7 V22 Z M11,22 V4 H15 V22 Z M19,22 V10 H23 V22 Z", () => Navigate("Stats"));
         settingsButton = GlyphButton("Settings",
             "M10.8,2.2 H15.2 L15.9,4.8 18,6 20.8,5.4 23,9.2 21,11.3 V14.7 L23,16.8 20.8,20.6 18,20 15.9,21.2 15.2,23.8 " +
             "H10.8 L10.1,21.2 8,20 5.2,20.6 3,16.8 5,14.7 V11.3 L3,9.2 5.2,5.4 8,6 10.1,4.8 Z " +
@@ -107,7 +108,7 @@ internal partial class Shell : Window
     {
         ripButton = GlyphButton("Rip CD", "M9.2,11.4 L13,15.2 16.8,11.4 M2.5,13 A10.5,10.5 0 1 1 23.5,13 A10.5,10.5 0 1 1 2.5,13 Z",
             OpenDisc);
-        var left = H(homeButton, Gap(4), libraryButton, Gap(4), settingsButton, Gap(4), ripButton);
+        var left = H(homeButton, Gap(4), libraryButton, Gap(4), statsButton, Gap(4), settingsButton, Gap(4), ripButton);
         // Match the top inset and keep the search group in its existing position.
         double inset = (HeaderHeight - homeButton.Width) / 2;
         left.Margin = new Thickness(inset, 0, 36 - inset, 0);
@@ -145,7 +146,7 @@ internal partial class Shell : Window
         right.Margin = new Thickness(20, 0, 0, 0);
         Place(header, right, 0, 2);
 
-        foreach (var element in new FrameworkElement[] { homeButton, libraryButton, settingsButton, ripButton,
+        foreach (var element in new FrameworkElement[] { homeButton, libraryButton, statsButton, settingsButton, ripButton,
             backButton, forwardButton, box, minimize, maximize, close })
             WindowChrome.SetIsHitTestVisibleInChrome(element, true);
 
@@ -176,6 +177,7 @@ internal partial class Shell : Window
     {
         backButton.IsEnabled = editing != null || back.Count > 0;
         forwardButton.IsEnabled = editing == null && forward.Count > 0;
+        StyleToggle(statsButton, page == "Stats");
         StyleToggle(ripButton, page == "Rip" || ripping != null);
         ripButton.ToolTip = ripping == null ? "Rip CD" : "Ripping CD · Show progress";
         StyleToggle(homeButton, page == "Home" && editing == null);

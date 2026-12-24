@@ -394,6 +394,7 @@ internal partial class Shell
         view = page switch
         {
             "Home" => Home(),
+            "Stats" => StatsPage(),
             "Album" => AlbumDetail(),
             "Matches" => FillBelow(T("Albums matching “" + detail + "”", 32, 700), Scroll(Collection(Albums(Find(songs, detail)), BodyWidth))),
             "Search" => Results(),

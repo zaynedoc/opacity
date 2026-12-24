@@ -145,6 +145,7 @@ if (Environment.GetEnvironmentVariable("OPACITY_TEST_MB") is string cache)
     var results = await mb.Search("", "", release.Barcode, default);
     Check(results.Any(r => r.Id == release.Id), "barcode result");
 }
+ListeningChecks.Run(args[0], Check);
 DiscChecks.Run(args[0]);
 sealed class TestStatus : IStatus
 {
