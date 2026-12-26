@@ -3,6 +3,20 @@ namespace Opal;
 internal partial class Shell
 {
     partial void VisualCheck();
+    internal static void WriteSilence(string path, int seconds)
+    {
+        using var file = new BinaryWriter(new FileStream(path, FileMode.CreateNew));
+        int length = 44100 * 4 * seconds;
+        file.Write("RIFF"u8);
+        file.Write(length + 36);
+        file.Write("WAVEfmt "u8);
+        file.Write(16); file.Write((short)1); file.Write((short)2);
+        file.Write(44100); file.Write(44100 * 4); file.Write((short)4); file.Write((short)16);
+        file.Write("data"u8);
+        file.Write(length);
+        file.BaseStream.SetLength(file.BaseStream.Position + length);
+    }
+
     async partial void Verify()
     {
         if (Environment.GetEnvironmentVariable("OPACITY_PROFILE") == null)
@@ -13,18 +27,8 @@ internal partial class Shell
             try
             {
                 // A disposable silent fixture tests real playback without touching the music library.
-                var path = Path.Combine(Directory.CreateDirectory(Path.Combine(Program.Root, "audio")).FullName, "close.wav");
-                using (var file = new BinaryWriter(File.Create(path)))
-                {
-                    const int length = 44100 * 2 * 2 * 20;
-                    file.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
-                    file.Write(length + 36);
-                    file.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
-                    file.Write(16); file.Write((short)1); file.Write((short)2);
-                    file.Write(44100); file.Write(44100 * 4); file.Write((short)4); file.Write((short)16);
-                    file.Write(System.Text.Encoding.ASCII.GetBytes("data"));
-                    file.Write(length); file.Write(new byte[length]);
-                }
+                var path = Path.Combine(Directory.CreateDirectory(Path.Combine(Program.Root, "audio")).FullName, $"close-{Guid.NewGuid():N}.wav");
+                WriteSilence(path, 20);
                 db.Put("tray", true); // Profiles upgraded from the old app must also exit.
                 db.Import("", false, Path.GetDirectoryName(path)!, _ => {});
                 LoadLibrary();
@@ -142,7 +146,7 @@ internal partial class Shell
                 if (items[1].Local != second + 2 || song != items[1]) throw new InvalidOperationException("Incorrect last completion.");
                 File.WriteAllText(log, "PASS playlist Shuffle, Play all, duplicate and missing entries, playlist wrap, shuffled queue jump, Previous, reorder, clear, two album passes and stop with repeat off.");
             }
-            catch (Exception ex) { File.WriteAllText(log, ex.ToString()); }
+            catch (Exception ex) { File.WriteAllText(log, ex.ToString()); Environment.ExitCode = 1; }
             Close();
             return;
         }
@@ -155,6 +159,7 @@ internal partial class Shell
                 var items = songs.Where(s => s.Path.StartsWith(Path.Combine(Program.Root, "audio") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).OrderBy(s => s.Path).ToArray();
                 if (items.Length != 2)
                     throw new InvalidOperationException("Expected two silent fixtures.");
+                var initial = items.ToDictionary(s => s.Id, s => s.Local);
                 var before = songs.Sum(s => s.Local);
                 var perf = Environment.GetEnvironmentVariable("OPACITY_TEST_ARCHIVE");
                 Task<string>? refresh = null;
@@ -168,7 +173,8 @@ internal partial class Shell
                     {
                         player.Pause();
                         await Task.Delay(400);
-                        File.AppendAllText(path, "Paused: " + (!Playing) + "\n");
+                        if (Playing) throw new InvalidOperationException("Playback did not pause.");
+                        File.AppendAllText(path, "Paused: True\n");
                         player.Play();
                     }
                     if (j == 5)
@@ -186,9 +192,13 @@ internal partial class Shell
                 }
                 if (refresh != null)
                     File.AppendAllText(path, await refresh + "\n");
-                File.AppendAllText(path, "New completions: " + (db.Load().Sum(s => s.Local) - before) + "\n");
+                var completed = db.Load().ToDictionary(s => s.Id);
+                if (active != null || completed.Values.Sum(s => s.Local) != before + 2 ||
+                    items.Any(s => completed[s.Id].Local != s.Local || s.Local != initial[s.Id] + 1))
+                    throw new InvalidOperationException("Expected exactly one completion per track and playback to stop.");
+                File.AppendAllText(path, "PASS pause, transition and two completions\n");
             }
-            catch (Exception x) { File.AppendAllText(path, x.ToString()); }
+            catch (Exception x) { File.AppendAllText(path, x.ToString()); Environment.ExitCode = 1; }
             Close();
         }
         VisualCheck();

@@ -1,4 +1,9 @@
 using Opal;
+if (args is ["--prepare-release", var root])
+{
+    ReleaseFixtures.Create(root);
+    return;
+}
 var lib = new Library(args[0]);
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); Console.WriteLine("OK " + name); }
 if (args.Length > 1)

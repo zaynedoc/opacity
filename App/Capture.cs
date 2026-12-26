@@ -108,6 +108,7 @@ internal partial class Shell
                         Capture("Empty");
                         Navigate("Settings");
                         Capture("Settings");
+                        File.AppendAllText(log, width + " OK\n");
                         continue;
                     }
                     song = songs.FirstOrDefault(x => x.Title == "Chocolate Town") ?? en.FirstOrDefault() ?? songs[0];

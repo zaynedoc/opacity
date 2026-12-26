@@ -1,6 +1,6 @@
 # Opacity Wrap
 
-Version 0.5.1 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
+Version 0.5.2 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
 
 ## Start listening
 
@@ -71,6 +71,16 @@ The CD tests use generated PCM sectors, exercise both codecs and check cancellat
 
 CD encoding and verification use [CUETools.Codecs and CUETools.Codecs.FLAKE](https://github.com/EntangledBits/CUETools.Codecs) from Entangled Bits, based on work by Gregory S. Chudov and Justin Ruggles. The packages specify [LGPL v3](https://www.gnu.org/licenses/lgpl-3.0.html).
 
+## Validate a Windows release
+
+Run `./package.ps1 -Executable ./publish/Opacity.exe` from PowerShell 7.4 or later on a Windows desktop after signing the standalone build. Use `-Destination` to choose a different output directory. The script checks the version, Authenticode signature and timestamp before running the offline suite and the signed application. Install FFmpeg on PATH to include the MP3 and FLAC metadata write checks.
+
+The suite creates disposable profiles under the Windows temp directory. It imports two synthetic snapshots twice, checks lifetime and dated counts, and exercises playback with muted silence. One deliberately invalid profile must produce a nonzero exit. Desktop checks cover empty and populated libraries at three sizes. Search and sort timings are observations on the current machine. A failure leaves logs in the printed test directory.
+
+A successful run creates a versioned folder and ZIP with the standalone executable, its SHA-256 checksum, this guide and the bundled font and codec license texts. The ZIP has a separate SHA-256 file. Existing packages are never overwritten. To update, close Opacity and unpack the new version in a separate folder. The existing local profile is reused.
+
+Before declaring physical ripping tested, check an audio CD on a real drive. Compare track count and duration with the disc, cancel mid-track and check for staging leftovers, then rip selected tracks to a temporary location in FLAC and WAV. Verify playback, tags and track boundaries, and confirm a second rip preserves the first folder.
+
 ## Scope
 
-This build implements phases 1–11. Playback formats depend on installed Windows codecs. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.
+This build includes release validation for phases 1–11. Playback formats depend on installed Windows codecs. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.

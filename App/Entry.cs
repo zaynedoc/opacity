@@ -29,7 +29,9 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => File.AppendAllText(Path.Combine(Root, "failure.log"), e.ExceptionObject + "\n");
         var app = new Application();
         app.Resources = (ResourceDictionary)Application.LoadComponent(new Uri("/Opacity;component/Styles.xaml", UriKind.Relative));
-        return app.Run(new Shell(args));
+        int result = app.Run(new Shell(args));
+        // WPF returns zero on normal window close even when a diagnostic caught a failure.
+        return result != 0 ? result : Environment.ExitCode;
     }
 }
 internal partial class Shell : Window
@@ -84,7 +86,7 @@ internal partial class Shell : Window
             root.Margin = new Thickness(maximized ? 8 : 0);
             outline.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
         };
-        if (Environment.GetEnvironmentVariable("OPACITY_PROFILE") != null && a.Any(x => x is "--capture" or "--smoke" or "--check-player" or "--check-repeat" or "--check-close"))
+        if (Diagnostic)
         {
             ShowInTaskbar = false;
             Opacity = 0;
