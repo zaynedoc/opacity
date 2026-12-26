@@ -96,7 +96,7 @@ internal sealed partial class SongList
         highlight = new Border
         {
             Name = "DragSourceHighlight", IsHitTestVisible = false,
-            Background = BrushOf("#303F83DF"), BorderBrush = BrushOf("#9989B6FF"),
+            Background = BrushOf("#303F83DF"), BorderBrush = BrushOf("DragBorder"),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8)
         };
         if (ItemContainerGenerator.ContainerFromIndex(sourceIndex) is ListBoxItem { Content: Grid grid })
@@ -182,7 +182,7 @@ internal partial class Shell
 {
     static FrameworkElement Grip()
     {
-        var grip = Box(I(36), "#00000000", 0);
+        var grip = Box(Glyph(36, Muted), "#00000000", 0);
         grip.Name = "ReorderGrip";
         grip.Cursor = Cursors.Hand;
         grip.ToolTip = "Drag to reorder";

@@ -9,10 +9,10 @@ internal partial class Shell
         {
             var button = Btn(Pad(T(name, 16, 500, time == byTime ? Ink : Muted), 14, 0),
                 () => { byTime = time; Render(); }, "Rank by " + name.ToLowerInvariant(), 34, surface: true);
-            if (time == byTime) button.Background = BrushOf("#3B4251");
+            if (time == byTime) button.Background = BrushOf("Metric");
             return button;
         }
-        var toggle = Box(Pad(H(Metric("Listens", false), Metric("Listening time", true)), 3, 3), "#17191D", 9);
+        var toggle = Box(Pad(H(Metric("Listens", false), Metric("Listening time", true)), 3, 3), InputBg, 9);
         FrameworkElement Panel(UIElement chart, string caption) =>
             Card(FillBelow(Pair(H(T("Activity", 24, 650), Gap(16), T(caption, 16, 400, Muted)), toggle), chart, 12), compact ? 14 : 20);
         if (dated.Length == 0)

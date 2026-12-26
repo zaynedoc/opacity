@@ -98,7 +98,7 @@ internal partial class Shell
 
     FrameworkElement DiscHeading(DiscRip draft, bool busy)
     {
-        var source = H(I(16), Gap(10), T($"Audio CD ({draft.Drive})", 18, 400, Muted));
+        var source = H(Glyph(16, Muted), Gap(10), T($"Audio CD ({draft.Drive})", 18, 400, Muted));
         return H(T(busy ? "Ripping CD" : "Rip CD", 36, 700), Gap(22),
             busy ? source : Btn(Pad(source, 6, 0), DrivesMenu, "Choose drive or rescan", 44));
     }
@@ -126,7 +126,7 @@ internal partial class Shell
             db.Put("ripFormat", format);
             Render();
         }
-        var format = Btn(H(T(draft.Format), Gap(15), I(51)), () =>
+        var format = Btn(H(T(draft.Format), Gap(15), Glyph(51)), () =>
             Menu(("FLAC", () => ChooseFormat("FLAC")), ("WAV", () => ChooseFormat("WAV"))), "Audio format", 45, 110, true);
         format.BorderBrush = BrushOf(Line);
         format.BorderThickness = new Thickness(1);

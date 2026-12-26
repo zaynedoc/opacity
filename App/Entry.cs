@@ -49,6 +49,7 @@ internal partial class Shell : Window
     public Shell(string[] a)
     {
         args = a;
+        InitTheme();
         Title = "Opacity Wrap";
         Width = Math.Max(1000, Math.Min(1400, SystemParameters.WorkArea.Width * .94));
         Height = Math.Max(720, Math.Min(860, SystemParameters.WorkArea.Height * .94));
@@ -70,7 +71,7 @@ internal partial class Shell : Window
         // Overlay the frame so zoom and pointer input stay independent of the outline.
         var outline = new Border
         {
-            BorderBrush = BrushOf("#545862"), IsHitTestVisible = false, SnapsToDevicePixels = true
+            BorderBrush = BrushOf("Outline"), IsHitTestVisible = false, SnapsToDevicePixels = true
         };
         Place(root, outline);
         Content = root;
@@ -121,7 +122,7 @@ internal partial class Shell : Window
         hint.IsHitTestVisible = false;
         hint.Margin = new Thickness(4, 0, 0, 0);
         Place(shell, hint, 0, 1);
-        var box = Box(shell, "#272B34", 11, height: 46);
+        var box = Box(shell, "SearchBox", 11, height: 46);
         box.Padding = new Thickness(8, 0, 8, 0);
         box.BorderThickness = new Thickness(1);
         box.BorderBrush = BrushOf(Line);
@@ -170,7 +171,7 @@ internal partial class Shell : Window
     void UpdateSearchIcon()
     {
         bool active = search.IsKeyboardFocusWithin || page is "Search" or "Matches";
-        searchIcon.Background = active ? Brushes.White : BrushOf(Ink);
+        searchIcon.Background = BrushOf(active ? ActiveInk : Ink);
         searchIcon.Opacity = active ? 1 : .4;
     }
     void UpdateHeader()

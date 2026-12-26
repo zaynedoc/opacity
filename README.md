@@ -1,6 +1,6 @@
 # Opacity Wrap
 
-Version 0.4.1 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
+Version 0.5.0 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
 
 ## Start listening
 
@@ -10,7 +10,8 @@ Version 0.4.1 for Windows x64. Open Opacity.exe to use the standalone player. Wi
 * In a playlist, **Shuffle** starts a randomized copy of the available tracks. **Play all** starts at the top in saved order. Both keep duplicate entries and leave the playlist unchanged.
 * **Repeat list** loops the current album, playlist or queue from its first track, even when you start partway through. It keeps the current shuffle order and queue edits. Turn it off to stop after the last track.
 * Home, Library, Listening stats, Settings and Rip CD are at the top left. The active section turns white. Use the arrows beside Search, mouse side buttons, browser keys or Alt+Left and Alt+Right to navigate page history, including search queries.
-* **Settings → Appearance → Home layout → Edit layout** lets you choose which ranking appears first or reset the order. Your choice is saved and Home opens with the new layout.
+* **Settings → Appearance → Theme** changes the whole app immediately. Dark is the default. Light uses pale surfaces and dark controls. System follows the Windows app color setting. Your choice is saved in your local profile.
+* **Settings → Appearance → Home layout → Edit layout** lets you move or hide Recents, Top Artists, Top Albums and Top Tracks. Keep one or more sections visible. Recents spans a full row. Choose **Save layout** to open your updated Home, or **Cancel** to discard edits. **Reset layout** restores the original arrangement when you save. Existing ranking preferences carry over.
 * **Settings → Appearance → Interface size** changes the desktop scale in 5% increments from 70% to 100%. Ctrl+Plus and Ctrl+Minus adjust it. Ctrl+0 restores the 75% default. Windows display scaling applies separately.
 * **Settings → Appearance → Scroll speed** adjusts the mouse wheel across Opacity from 50% to 200% in 10-point steps. Choose 100% for the original speed or Reset for 120%. Changes are saved automatically and leave Windows settings alone.
 * Imported lists keep their order. Editing one makes it independent of WMPL updates. Use the cover or options menu for a description and custom image. Duplicate entries are allowed.
@@ -70,4 +71,4 @@ CD encoding and verification use [CUETools.Codecs and CUETools.Codecs.FLAKE](htt
 
 ## Scope
 
-This build implements phases 1–10. Light theme is pending. Playback formats depend on installed Windows codecs. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.
+This build implements phases 1–11. Playback formats depend on installed Windows codecs. The bundled Opal Sans is derived from Zalando Sans under the SIL Open Font License in App/Assets/OFL.txt.

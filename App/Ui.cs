@@ -1,18 +1,8 @@
 namespace Opal;
 
-internal static class Ui
+internal static partial class Ui
 {
-    internal const string Bg = "#111215", Ink = "#F4F5F8", Muted = "#B8BDC7", Accent = "#B7CCFF", Line = "#353946", Selected = "#29364D", PanelBg = "#232428";
     public static FontFamily Face = new(new Uri("pack://application:,,,/"), "./Assets/#Opal Sans, Yu Gothic UI, Segoe UI");
-    static readonly Dictionary<string, SolidColorBrush> colors = new();
-    public static SolidColorBrush BrushOf(string color)
-    {
-        if (colors.TryGetValue(color, out var br))
-            return br;
-        br = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
-        br.Freeze();
-        return colors[color] = br;
-    }
     public static TextBlock T(string s, double size = 18, int weight = 400, string color = Ink) => new() { Text = s, Foreground = BrushOf(color), FontFamily = Face, FontWeight = FontWeight.FromOpenTypeWeight(weight), FontSize = size, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     public static TextBox Field(string text) => new() { Text = text, Foreground = BrushOf(Ink), CaretBrush = BrushOf(Ink), FontFamily = Face, FontSize = 18, BorderThickness = new Thickness(0), Padding = new Thickness(2), Background = Brushes.Transparent, VerticalContentAlignment = VerticalAlignment.Center };
     static readonly Dictionary<string, BitmapImage> cache = new();
@@ -79,7 +69,7 @@ internal static class Ui
     {
         var c = Box(el);
         c.Padding = new Thickness(pad);
-        c.Background = new LinearGradientBrush(Color.FromRgb(39, 40, 43), Color.FromRgb(33, 34, 37), 85);
+        c.Background = CardFill;
         return c;
     }
     // The invoking button is available while its command constructs a popup.
@@ -137,6 +127,12 @@ internal static class Ui
         RenderTransformOrigin = icon.RenderTransformOrigin,
         RenderTransform = icon.RenderTransform
     };
+    public static Border Glyph(int id, string color = Ink)
+    {
+        var glyph = MaskedIcon(I(id));
+        glyph.Background = BrushOf(color);
+        return glyph;
+    }
     public static void StyleToggle(Button button, bool active)
     {
         if (button.Content is Image icon)
@@ -158,6 +154,13 @@ internal static class Ui
             i.RenderTransform = new ScaleTransform(-1, 1);
         }
         var button = Btn(i, a, tip, Math.Max(w, i.Height), Math.Max(w, i.Width));
+        if (id is 2 or 3 or 4 or 29 or 31) button.Content = Glyph(id);
+        if (id == 30)
+        {
+            var pause = Glyph(3, Bg);
+            pause.Width = pause.Height = 58;
+            button.Content = Box(pause, Ink, 40, 80, 80);
+        }
         button.HorizontalContentAlignment = HorizontalAlignment.Center;
         if (id == 30)
             button.Style = (Style)Application.Current.FindResource("RoundButton");

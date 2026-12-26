@@ -36,7 +36,7 @@ internal partial class Shell
         overview.Width = size;
         var complete = T("", 17, 400, Muted);
         var list = V();
-        var rows = new List<(Border line, TextBlock name, TextBlock status, Border meter, Border fill, Image check)>();
+        var rows = new List<(Border line, TextBlock name, TextBlock status, Border meter, Border fill, Border check)>();
         int rowHeight = host.ActualHeight < 900 ? 64 : 73;
         foreach (int i in picks)
         {
@@ -45,7 +45,7 @@ internal partial class Shell
             var name = T(track["Display title"] != "" ? track["Display title"] :
                 track["Title"] != "" ? track["Title"] : $"Track {track.Song.Number:D2}", 18, 500);
             var status = T("Waiting", 17, 400, Muted);
-            var check = I(52);
+            var check = Glyph(52, Accent);
             Right(status);
             Right(check);
             var fill = LeftAligned(Box(null, Accent, 3, 0, 6));

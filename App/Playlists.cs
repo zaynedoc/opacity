@@ -210,7 +210,7 @@ internal partial class Shell
             var row = Cols("66", "*", "a");
             Place(row, Mosaic(m, 48));
             Place(row, T(m.Name, 19, 500), 0, 1);
-            Place(row, H(T(m.Keys.Count + " tracks", 17, 400, Muted), Gap(20), I(47)), 0, 2);
+            Place(row, H(T(m.Keys.Count + " tracks", 17, 400, Muted), Gap(20), Glyph(47)), 0, 2);
             list.Children.Add(Btn(Pad(row, 10, 0, 16, 0), () => Append(m, items), m.Name, 72, surface: true));
         }
         var scroll = Scroll(list);
@@ -261,7 +261,7 @@ internal partial class Shell
                     bool on = picked.Contains(s);
                     b.Background = on ? BrushOf(Selected) : Brushes.Transparent;
                     tick.Background = on ? BrushOf(Accent) : Brushes.Transparent;
-                    tick.Child = on ? I(48) : null;
+                    tick.Child = on ? Glyph(48, Bg) : null;
                 }
                 b.Click += (_, _) => { if (!picked.Remove(s)) picked.Add(s); Update(); Label(); };
                 Update();

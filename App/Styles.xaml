@@ -7,7 +7,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Control">
-                    <Border CornerRadius="7" Margin="1" BorderBrush="#B7CCFF" BorderThickness="1.5"
+                    <Border CornerRadius="7" Margin="1" BorderBrush="{DynamicResource Accent}" BorderThickness="1.5"
                             IsHitTestVisible="False"/>
                 </ControlTemplate>
             </Setter.Value>
@@ -17,7 +17,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Control">
-                    <Ellipse Margin="2" Stroke="#729DEF" StrokeThickness="2.5" IsHitTestVisible="False"/>
+                    <Ellipse Margin="2" Stroke="{DynamicResource FocusRing}" StrokeThickness="2.5" IsHitTestVisible="False"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -26,7 +26,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Control">
-                    <Border Height="2" Width="21" Background="#B7CCFF" CornerRadius="1"
+                    <Border Height="2" Width="21" Background="{DynamicResource Accent}" CornerRadius="1"
                             VerticalAlignment="Bottom" HorizontalAlignment="Center" IsHitTestVisible="False"/>
                 </ControlTemplate>
             </Setter.Value>
@@ -35,7 +35,7 @@
 
     <!-- Artwork, links, tabs, switches and standalone glyphs have no backplate. -->
     <Style TargetType="Button">
-        <Setter Property="Foreground" Value="#F4F5F8"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource LinkFocus}"/>
@@ -76,30 +76,30 @@
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Opacity" Value="1"/>
-                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="Foreground" Value="{DynamicResource ActiveInk}"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
                 <Setter Property="Opacity" Value="1"/>
-                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="Foreground" Value="{DynamicResource ActiveInk}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value=".4"/>
-                <Setter Property="Foreground" Value="#F4F5F8"/>
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             </Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="IconActive" TargetType="Button" BasedOn="{StaticResource IconAction}">
         <Setter Property="Opacity" Value="1"/>
-        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Foreground" Value="{DynamicResource ActiveInk}"/>
     </Style>
     <Style x:Key="WindowAction" TargetType="Button" BasedOn="{StaticResource IconAction}">
         <Setter Property="Cursor" Value="Arrow"/>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="#14FFFFFF"/>
+                <Setter Property="Background" Value="{DynamicResource CaptionHover}"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-                <Setter Property="Background" Value="#24FFFFFF"/>
+                <Setter Property="Background" Value="{DynamicResource CaptionPressed}"/>
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -107,18 +107,20 @@
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="#E81123"/>
+                <Setter Property="Foreground" Value="White"/>
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
                 <Setter Property="Background" Value="#B50D1B"/>
+                <Setter Property="Foreground" Value="White"/>
             </Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="ActionGlyph" TargetType="Border">
-        <Setter Property="Background" Value="#F4F5F8"/>
+        <Setter Property="Background" Value="{DynamicResource Ink}"/>
         <Setter Property="Opacity" Value=".4"/>
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                <Setter Property="Background" Value="White"/>
+                <Setter Property="Background" Value="{DynamicResource ActiveInk}"/>
                 <Setter Property="Opacity" Value="1"/>
             </DataTrigger>
         </Style.Triggers>
@@ -161,10 +163,10 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="hover" Property="Background" Value="#188DA7D6"/>
+                            <Setter TargetName="hover" Property="Background" Value="{DynamicResource Hover}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="hover" Property="Background" Value="#328DA7D6"/>
+                            <Setter TargetName="hover" Property="Background" Value="{DynamicResource Pressed}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="face" Property="Opacity" Value=".42"/>
@@ -215,7 +217,7 @@
                                     <ControlTemplate TargetType="Thumb">
                                         <Grid Background="Transparent">
                                             <Border x:Name="rail" Width="4" CornerRadius="3" Margin="0,1"
-                                                    Background="#8792A6" Opacity=".70"/>
+                                                    Background="{DynamicResource ScrollThumb}" Opacity=".70"/>
                                         </Grid>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
@@ -224,7 +226,7 @@
                                             </Trigger>
                                             <Trigger Property="IsDragging" Value="True">
                                                 <Setter TargetName="rail" Property="Width" Value="6"/>
-                                                <Setter TargetName="rail" Property="Background" Value="#B7CCFF"/>
+                                                <Setter TargetName="rail" Property="Background" Value="{DynamicResource Accent}"/>
                                                 <Setter TargetName="rail" Property="Opacity" Value="1"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
@@ -245,9 +247,9 @@
     <Style TargetType="ContextMenu">
         <Setter Property="OverridesDefaultStyle" Value="True"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
-        <Setter Property="Background" Value="#21242B"/>
-        <Setter Property="Foreground" Value="#F4F5F8"/>
-        <Setter Property="BorderBrush" Value="#40444E"/>
+        <Setter Property="Background" Value="{DynamicResource MenuBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource MenuBorder}"/>
         <Setter Property="FontSize" Value="13.5"/>
         <Setter Property="Padding" Value="4"/>
         <Setter Property="MinWidth" Value="158"/>
@@ -268,7 +270,7 @@
     <Style TargetType="MenuItem">
         <Setter Property="OverridesDefaultStyle" Value="True"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-        <Setter Property="Foreground" Value="#F4F5F8"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         <Setter Property="Padding" Value="11,6"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -278,7 +280,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="item" Property="Background" Value="#343D4D"/>
+                            <Setter TargetName="item" Property="Background" Value="{DynamicResource MenuHighlight}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="item" Property="Opacity" Value=".42"/>
@@ -289,9 +291,9 @@
         </Setter>
     </Style>
     <Style TargetType="ToolTip">
-        <Setter Property="Background" Value="#21242B"/>
-        <Setter Property="Foreground" Value="#F4F5F8"/>
-        <Setter Property="BorderBrush" Value="#40444E"/>
+        <Setter Property="Background" Value="{DynamicResource MenuBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource MenuBorder}"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Padding" Value="9,5"/>
     </Style>

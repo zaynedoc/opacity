@@ -75,7 +75,7 @@ internal partial class Shell
             return;
         }
         player.Volume = Math.Clamp(db.Get("volume", .36), 0, 1);
-        rankingOrder = db.Get("ranks", rankingOrder);
+        homeLayout = HomeLayout.Read(db);
         LoadLibrary();
         Configure();
         ConnectNavigation();
@@ -255,7 +255,7 @@ internal partial class Shell
         UpdateHeader();
         updates.Clear();
         host.Children.Clear();
-        Background = page is "Now" or "Queue" ? new RadialGradientBrush(Color.FromRgb(30, 44, 65), Color.FromRgb(17, 18, 21)) { Center = new Point(.34, .49), GradientOrigin = new Point(.34, .49), RadiusX = .66, RadiusY = .58 } : BrushOf(Bg);
+        Background = page is "Now" or "Queue" ? StageFill : BrushOf(Bg);
         FrameworkElement? view = null;
         if (editing != null)
         {

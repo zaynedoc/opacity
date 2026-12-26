@@ -51,7 +51,7 @@ internal partial class Shell
             "Rip CD is a labeled, icon-only action beside Settings");
         var close = HeaderButton("Close");
         var maximize = HeaderButton("Maximize");
-        static bool Active(Button b) => b.Opacity == 1 && b.Foreground is SolidColorBrush brush && brush.Color == Colors.White;
+        static bool Active(Button b) => b.Opacity == 1 && b.Foreground is SolidColorBrush brush && brush.Color == BrushOf(ActiveInk).Color;
         Check(Active(home) && library.Opacity == .4 && settings.Opacity == .4 && backButton.Opacity == .4,
             "Home active and unavailable actions muted");
         Check(new[] { home, library, stats, settings, rip }.All(b => b.Content is FrameworkElement { Width: 26, Height: 26 }
@@ -190,21 +190,45 @@ internal partial class Shell
         scrollSpeed = savedSpeed;
         db.Put("scrollSpeed", savedSpeed);
 
-        var order = rankingOrder;
+        var originalTheme = themeMode;
+        var savedLayout = homeLayout;
+        Button Named(DependencyObject root, string name) => Descendants<Button>(root).Single(b =>
+            System.Windows.Automation.AutomationProperties.GetName(b) == name);
         try
         {
-            var editLayout = Descendants<Button>(host).Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Edit layout");
-            var choices = LayoutMenu(editLayout);
-            ((MenuItem)choices.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            Check(page == "Home" && rankingOrder[0] == order[1] && db.Get("ranks", Array.Empty<string>()).SequenceEqual(rankingOrder),
-                "layout selection saves and opens Home");
-            ((MenuItem)choices.Items[3]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            Check(rankingOrder.SequenceEqual(["Artists", "Albums", "Tracks"]), "reset Home layout");
+            Click(Named(host, "Light theme"));
+            Check(Light && db.Get("theme", "") == "Light" && Active(settings) &&
+                ((SolidColorBrush)Background).Color.R > 220 && ((SolidColorBrush)search.Foreground).Color.R < 50,
+                "light theme updates existing chrome, search and saved preference");
+            Click(Named(host, "Follow Windows app mode"));
+            Check(Light == WindowsLight() && db.Get("theme", "") == "System", "System follows Windows app mode");
+            Click(Named(host, "Dark theme"));
+            Check(!Light && Active(settings) && ((SolidColorBrush)Background).Color.R < 40, "dark theme restored");
+            Click(Named(host, "Edit layout"));
+            Click(Named(overlay!, "Reset layout"));
+            Click(Named(overlay!, "Move Top Albums up"));
+            Click(Named(overlay!, "Show Recents"));
+            Click(Named(overlay!, "Save layout"));
+            Check(page == "Home" && HomeLayout.Read(db).Visible.SequenceEqual(["Albums", "Artists", "Tracks"]) &&
+                !Descendants<TextBlock>(host).Any(t => t.Text == "Recents"), "hidden and reordered Home sections persist");
+            Navigate("Settings");
+            UpdateLayout();
+            Click(Named(host, "Edit layout"));
+            Click(Named(overlay!, "Reset layout"));
+            Click(Named(overlay!, "Cancel"));
+            Check(!homeLayout.Visible.Contains("Recents"), "cancel discards layout edits");
+            Click(Named(host, "Edit layout"));
+            Click(Named(overlay!, "Reset layout"));
+            Click(Named(overlay!, "Save layout"));
+            Check(homeLayout.Visible.SequenceEqual(HomeLayout.Default.Order), "reset Home layout");
         }
         finally
         {
-            rankingOrder = order;
-            db.Put("ranks", order);
+            homeLayout = savedLayout;
+            db.Put("homeLayout", savedLayout);
+            themeMode = originalTheme;
+            db.Put("theme", originalTheme);
+            SetAppearance(UsesLightTheme());
             Navigate("Settings");
             UpdateLayout();
         }
@@ -241,8 +265,8 @@ internal partial class Shell
                 else Click(off);
                 var on = Control(name);
                 Check(on.Opacity == 1 && on.Content is Border { Background: SolidColorBrush brush, OpacityMask: ImageBrush mask }
-                    && brush.Color == Colors.White && mask.ImageSource is BitmapSource source && PeakAlpha(source) == 255,
-                    page + " " + name + " active white at full opacity");
+                    && brush.Color == BrushOf(ActiveInk).Color && mask.ImageSource is BitmapSource source && PeakAlpha(source) == 255,
+                    page + " " + name + " active at full contrast");
                 if (popup != null) popup.RaiseEvent(new RoutedEventArgs(ContextMenu.ClosedEvent));
                 else Click(on);
                 Check(Control(name).Opacity == .4, page + " " + name + " dims again");
@@ -392,6 +416,7 @@ internal partial class Shell
                     "playlist order persisted");
                 test.Name += " renamed";
                 test.Recent = DateTime.UtcNow.Ticks;
+                homeLayout = HomeLayout.Default;
                 Navigate("Home");
                 UpdateLayout();
                 string tile = test.Name + " · Playlist";
@@ -404,6 +429,7 @@ internal partial class Shell
             }
             finally
             {
+                homeLayout = savedLayout;
                 mixes.Remove(test);
                 db.Put("mixes", mixes);
             }

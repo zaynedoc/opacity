@@ -157,14 +157,9 @@ internal partial class Shell
                 var menu = new System.Windows.Forms.ContextMenuStrip
                 {
                     ShowImageMargin = false,
-                    ShowCheckMargin = false,
-                    BackColor = System.Drawing.Color.FromArgb(33, 36, 43),
-                    ForeColor = System.Drawing.Color.WhiteSmoke,
-                    Renderer = new System.Windows.Forms.ToolStripProfessionalRenderer(new TrayColors())
-                    {
-                        RoundedEdges = false
-                    }
+                    ShowCheckMargin = false
                 };
+                StyleTray(menu);
                 menu.Items.Add("Open Opacity", null, (_, _) => RestorePlayer());
                 menu.Items.Add("Play / pause", null, (_, _) => Toggle());
                 menu.Items.Add("Quit", null, (_, _) => { if (importing) { RestorePlayer(); Info(ripping != null ? "Finish or stop the CD rip before quitting." : "The library is still refreshing."); return; } quitting = true; Close(); });
@@ -181,12 +176,23 @@ internal partial class Shell
         };
         Closed += (_, _) => { presence.Dispose(); tray?.Dispose(); };
     }
+    static System.Drawing.Color TrayColor(string key)
+    {
+        var c = BrushOf(key).Color;
+        return System.Drawing.Color.FromArgb(c.R, c.G, c.B);
+    }
+    static void StyleTray(System.Windows.Forms.ContextMenuStrip menu)
+    {
+        menu.BackColor = TrayColor(MenuBg);
+        menu.ForeColor = TrayColor(Ink);
+        menu.Renderer = new System.Windows.Forms.ToolStripProfessionalRenderer(new TrayColors()) { RoundedEdges = false };
+    }
     sealed class TrayColors : System.Windows.Forms.ProfessionalColorTable
     {
-        public override System.Drawing.Color ToolStripDropDownBackground => System.Drawing.Color.FromArgb(33, 36, 43);
-        public override System.Drawing.Color MenuItemSelected => System.Drawing.Color.FromArgb(52, 61, 77);
+        public override System.Drawing.Color ToolStripDropDownBackground => TrayColor(MenuBg);
+        public override System.Drawing.Color MenuItemSelected => TrayColor(MenuHighlight);
         public override System.Drawing.Color MenuItemBorder => MenuItemSelected;
-        public override System.Drawing.Color MenuBorder => System.Drawing.Color.FromArgb(64, 68, 78);
+        public override System.Drawing.Color MenuBorder => TrayColor(Ui.MenuBorder);
     }
     void RestorePlayer()
     {

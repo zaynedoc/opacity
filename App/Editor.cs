@@ -103,7 +103,7 @@ internal partial class Shell
                 bool mixed = i == 0 && n > 0 && !on;
                 var tick = ticks[i];
                 tick.Background = tick.BorderBrush = BrushOf(on || mixed ? Accent : Line);
-                tick.Child = on ? I(48) : mixed ? Box(null, Bg, 1, 10, 2) : null;
+                tick.Child = on ? Glyph(48, Bg) : mixed ? Box(null, Bg, 1, 10, 2) : null;
                 if (!on && !mixed) tick.BorderBrush = BrushOf(Muted);
             }
         }
@@ -165,7 +165,7 @@ internal partial class Shell
                 box.BorderThickness = new Thickness(1);
                 box.BorderBrush = Brushes.Transparent;
                 box.ToolTip = key + " · Disc " + edit.Song.Disc + " · " + (disc == null ? Path.GetFileName(edit.Song.Path) : $"Track {i + 1}");
-                box.GotKeyboardFocus += (_, _) => { Select(index); box.BorderBrush = BrushOf(Accent); box.Background = BrushOf("#17191D"); };
+                box.GotKeyboardFocus += (_, _) => { Select(index); box.BorderBrush = BrushOf(Accent); box.Background = BrushOf(InputBg); };
                 box.LostKeyboardFocus += (_, _) => { box.BorderBrush = Brushes.Transparent; box.Background = Brushes.Transparent; };
                 if (j == 1)
                     selected.Add((bg, box));

@@ -43,7 +43,6 @@ internal partial class Shell
     int recentOffset;
     double BodyWidth => Math.Clamp(host.ActualWidth, 860, ContentWidth);
     static readonly string[] tabs = { "Albums", "Tracks", "Artists", "Genres", "Playlists" };
-    string[] rankingOrder = { "Artists", "Albums", "Tracks" };
     partial void NewPlaylist(Song[] add);
     partial void AddToList(Song[] items);
     partial void ListActions(List<(string, Action)> actions, int index);
@@ -120,10 +119,8 @@ internal partial class Shell
         el.Width = width;
         return Center(Btn(el, () => Navigate("Playlists", mix.Name), mix.Name + " · Playlist", width: width));
     }
-    FrameworkElement Home()
+    FrameworkElement Recents()
     {
-        if (songs.Count == 0)
-            return Empty();
         var albums = songs.Where(s => s.Recent > 0).OrderByDescending(s => s.Recent).DistinctBy(s => s.AlbumKey)
             .Select(s => (s.Recent, Album: (Song?)s, Playlist: (Mix?)null));
         var playlists = VisibleMixes.Where(m => m.Recent > 0)
@@ -149,19 +146,7 @@ internal partial class Shell
             recents.Children.Add(strip);
         var top = Card(recents, 0);
         top.Padding = new Thickness(37, 20, 37, 23);
-        bool wrap = BodyWidth < 1116;
-        var bottom = Cols("*", "36", "*", wrap ? "0" : "36", wrap ? "0" : "*");
-        Place(bottom, Rank(rankingOrder[0]));
-        Place(bottom, Rank(rankingOrder[1]), 0, 2);
-        var content = V(top, Space(26), bottom);
-        if (wrap)
-        {
-            content.Children.Add(Space(30));
-            content.Children.Add(Rank(rankingOrder[2]));
-        }
-        else
-            Place(bottom, Rank(rankingOrder[2]), 0, 4);
-        return Scroll(content);
+        return top;
     }
     FrameworkElement Empty() => Card(V(T("Your music library", 34, 700), Space(12), T("Import from Windows Media Player Legacy or choose a music folder.", 18, 400, Muted), Space(28), H(ActionButton("Set up library", () => Navigate("Settings"), true))), 40);
     FrameworkElement TabBar()
@@ -182,7 +167,7 @@ internal partial class Shell
         if (page != "Tracks" && page != "Albums")
             return row;
         var title = page == "Tracks" ? trackSort : albumSort;
-        var sort = Btn(H(T(title, 17, 400, Muted), Gap(9), I(44)), () =>
+        var sort = Btn(H(T(title, 17, 400, Muted), Gap(9), Glyph(44, Muted)), () =>
         {
             var options = new[] { "Title", "Artist", "Recently added", "Most played", "Duration" };
             Menu(options.Select(x => (x, (Action)(() => { if (page == "Tracks") trackSort = x; else albumSort = x; Render(); }))).ToArray());

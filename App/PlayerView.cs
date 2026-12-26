@@ -37,7 +37,7 @@ internal partial class Shell
     }
     Border Art(string file, double size, double radius = 6)
     {
-        var box = Box(I(16), Line, radius, size, size);
+        var box = Box(Glyph(16, Muted), Line, radius, size, size);
         if (string.IsNullOrEmpty(file))
             return box;
         try
@@ -188,7 +188,7 @@ internal partial class Shell
     FrameworkElement Mini()
     {
         var wrapper = Rows("92", "4");
-        wrapper.Background = new ImageBrush(Resource("i6")) { Stretch = Stretch.UniformToFill };
+        wrapper.Background = CardFill;
         var g = Cols("*", "a", "*");
         var name = Cols("85", "a");
         Place(name, Art(song?.Cover ?? "", 68, 1));
@@ -213,7 +213,7 @@ internal partial class Shell
         return wrapper;
     }
     // Queue background only. Lower values reveal more of the player behind it.
-    const double QueueCardOpacity = 0.09;
+    internal const double QueueCardOpacity = 0.09;
     const double QueueRowHeight = 88, QueueArtSize = 60;
 
     Border QueueCard(double width)
@@ -232,10 +232,7 @@ internal partial class Shell
 
         var card = Box(body);
         card.Padding = new Thickness(32, inset, 32, 24);
-        card.Background = new LinearGradientBrush(Colors.White, Color.FromRgb(205, 205, 205), 90)
-        {
-            Opacity = QueueCardOpacity
-        };
+        card.Background = QueueFill;
         return card;
     }
 

@@ -68,7 +68,7 @@ internal partial class Shell
     FrameworkElement DateControls()
     {
         void Preset(string mode) => SetPeriod(ListeningRange.At(mode, DateTime.Today));
-        var picker = Btn(H(T(period.Mode, 18, 500), Gap(12), I(51)), () =>
+        var picker = Btn(H(T(period.Mode, 18, 500), Gap(12), Glyph(51)), () =>
             Menu(("Day", () => Preset("Day")), ("Week", () => Preset("Week")), ("Month", () => Preset("Month")),
                 ("Year", () => Preset("Year")), ("All time", () => Preset("All time")), ("Custom dates…", CustomDates)),
             "Select timeframe", 44, surface: true);
@@ -88,7 +88,7 @@ internal partial class Shell
         string Date(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var start = Field(Date(lifetime ? DateTime.Today.AddDays(-29) : period.From));
         var end = Field(Date(lifetime ? DateTime.Today : (period.Until > DateTime.Today ? DateTime.Today : period.Until.AddDays(-1))));
-        var error = T("", 16, 400, "#FFBCB4");
+        var error = T("", 16, 400, WarningInk);
         bool Parse(TextBox field, out DateTime date) => DateTime.TryParseExact(field.Text.Trim(), "yyyy-MM-dd",
             CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
         void Apply()

@@ -62,17 +62,19 @@ internal partial class Shell
         return Card(Pad(panel, 30, 0), 0);
     }
     static FrameworkElement Heading(string label) => Pad(T(label, 24, 650), 0, 30, 0, 14);
-    Button Switch(string label, bool on, Action action) => Btn(I(on ? 45 : 46), action, label, 46, 50);
+    Button Switch(string label, bool on, Action action)
+    {
+        var thumb = Box(null, on ? Bg : "SwitchThumb", 10, 20, 20);
+        thumb.HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        var track = Box(Pad(thumb, 4, 0), on ? Accent : "SwitchOff", 14, 50, 28);
+        var toggle = Btn(track, action, label, 46, 50);
+        System.Windows.Automation.AutomationProperties.SetItemStatus(toggle, on ? "On" : "Off");
+        return toggle;
+    }
     partial void SettingsView(ref FrameworkElement? view)
     {
         if (page != "Settings")
             return;
-        var light = Btn(Center(T("Light", 17, 400, Muted)), () => Info("Light theme is planned for a later release."), "Light theme (planned)", 40, 100, surface: true);
-        var dark = Box(Center(T("Dark", 17, 500, Accent)), Selected, 7, 100, 40);
-        var theme = Box(Pad(H(light, dark), 3, 3), "#17191D", 9);
-        theme.BorderThickness = new Thickness(1);
-        theme.BorderBrush = BrushOf(Line);
-        theme.VerticalAlignment = VerticalAlignment.Center;
         var share = Switch("Share playback on Discord", sharing, () =>
         {
             if (!sharing && assets.ApplicationId == "")
@@ -105,9 +107,9 @@ internal partial class Shell
         if (songs.Count == 0)
             stack.Children.Add(sources);
         stack.Children.Add(V(Heading("Appearance"), Group(
-            Setting("Theme", theme),
-            Setting("Home layout", ActionButton("Edit layout", () => LayoutMenu(Invoker!).IsOpen = true),
-                string.Join("   ·   ", rankingOrder.Select(kind => "Top " + kind)), 90),
+            Setting("Theme", ThemeControl()),
+            Setting("Home layout", ActionButton("Edit layout", EditHome),
+                string.Join("   ·   ", homeLayout.Visible.Select(HomeLayout.Title)), 90),
             Setting("Interface size", ScaleControls(), "Use Ctrl + or Ctrl − to zoom. Ctrl 0 resets to 75%.", 90),
             Setting("Scroll speed", ScrollSpeedControls(), $"100% uses Windows wheel speed. Reset returns to {DefaultScrollSpeed}%.", 90)),
             Heading("Discord Rich Presence"), settings, Heading("Library data"), data));
@@ -115,20 +117,6 @@ internal partial class Shell
             stack.Children.Add(sources);
         view = Scroll(stack);
     }
-    ContextMenu LayoutMenu(Button anchor)
-    {
-        void Apply(string[] order)
-        {
-            rankingOrder = order;
-            db.Put("ranks", order);
-            Navigate("Home");
-        }
-        var choices = rankingOrder.Select(kind => ("Show Top " + kind + " first",
-            (Action)(() => Apply(rankingOrder.OrderBy(x => x != kind).ToArray())))).ToList();
-        choices.Add(("Reset layout", () => Apply(["Artists", "Albums", "Tracks"])));
-        return BuildMenu(anchor, choices.ToArray());
-    }
-
     void DiscordDialog() => Prompt("Discord application ID", "Application ID", Diagnostic ? "" : assets.ApplicationId, "Enter the numeric ID from Discord", "Save", text =>
     {
         presence.Dispose();
@@ -250,6 +238,9 @@ internal partial class Shell
     {
         Navigate("Settings");
         capture("Settings");
+        EditHome();
+        capture("HomeLayout");
+        Dismiss();
         DiscordDialog();
         capture("Discord");
         Dismiss();

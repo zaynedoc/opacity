@@ -130,7 +130,7 @@ internal partial class Shell
             for (int j = 0; j < markers.Count; j++)
             {
                 markers[j].button.Background = j == index ? BrushOf(Selected) : Brushes.Transparent;
-                markers[j].radio.Child = I(j == index ? 49 : 50);
+                markers[j].radio.Child = j == index ? Glyph(49, Accent) : Glyph(50, Muted);
             }
         }
         for (int i = 0; i < results.Length; i++)
