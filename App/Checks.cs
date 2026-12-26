@@ -7,6 +7,44 @@ internal partial class Shell
     {
         if (Environment.GetEnvironmentVariable("OPACITY_PROFILE") == null)
             return;
+        if (args.Contains("--check-close"))
+        {
+            var log = Path.Combine(Program.Root, "close.txt");
+            try
+            {
+                // A disposable silent fixture tests real playback without touching the music library.
+                var path = Path.Combine(Directory.CreateDirectory(Path.Combine(Program.Root, "audio")).FullName, "close.wav");
+                using (var file = new BinaryWriter(File.Create(path)))
+                {
+                    const int length = 44100 * 2 * 2 * 20;
+                    file.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+                    file.Write(length + 36);
+                    file.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+                    file.Write(16); file.Write((short)1); file.Write((short)2);
+                    file.Write(44100); file.Write(44100 * 4); file.Write((short)4); file.Write((short)16);
+                    file.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+                    file.Write(length); file.Write(new byte[length]);
+                }
+                db.Put("tray", true); // Profiles upgraded from the old app must also exit.
+                db.Import("", false, Path.GetDirectoryName(path)!, _ => {});
+                LoadLibrary();
+                player.IsMuted = true;
+                Play([songs.Single(s => s.Path == path)]);
+                for (int i = 0; i < 100 && (!Playing || Position < .1); i++) await Task.Delay(100);
+                if (!Playing || Position < .1) throw new InvalidOperationException("Silent playback did not start.");
+                File.WriteAllText(log, "PASS playing before close with legacy tray=true\n");
+                Closed += (_, _) => File.AppendAllText(log, "PASS window closed\n");
+                var close = Descendants<Button>(header).Single(b => b.ToolTip as string == "Close");
+                close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, close));
+            }
+            catch (Exception ex)
+            {
+                File.AppendAllText(log, ex + "\n");
+                Environment.ExitCode = 1;
+                Close();
+            }
+            return;
+        }
         if (args.Contains("--check-repeat"))
         {
             player.IsMuted = true;

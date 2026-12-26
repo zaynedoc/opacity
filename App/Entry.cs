@@ -84,7 +84,7 @@ internal partial class Shell : Window
             root.Margin = new Thickness(maximized ? 8 : 0);
             outline.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
         };
-        if (Environment.GetEnvironmentVariable("OPACITY_PROFILE") != null && a.Any(x => x is "--capture" or "--smoke" or "--check-player" or "--check-repeat"))
+        if (Environment.GetEnvironmentVariable("OPACITY_PROFILE") != null && a.Any(x => x is "--capture" or "--smoke" or "--check-player" or "--check-repeat" or "--check-close"))
         {
             ShowInTaskbar = false;
             Opacity = 0;
@@ -103,7 +103,17 @@ internal partial class Shell : Window
         forwardButton = HistoryButton(true);
         InitHeader();
         Loaded += (_, _) => Start();
-        Closed += (_, _) => player.Dispose();
+        Closed += (_, _) =>
+        {
+            closing = true;
+            tick.Stop();
+            resize.Stop();
+            typing.Stop();
+            player.Pause();
+            player.Source = null;
+            player.Dispose();
+            presence.Dispose();
+        };
     }
     void InitHeader()
     {

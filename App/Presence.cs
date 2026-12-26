@@ -108,8 +108,7 @@ internal partial class Shell
 {
     readonly Presence presence = new(id => new DiscordStatus(id));
     AssetsConfig assets = new("", []);
-    bool sharing, background, quitting;
-    System.Windows.Forms.NotifyIcon? tray;
+    bool sharing;
     void LoadAssets()
     {
         assets = db.Get("discord", new AssetsConfig("", []));
@@ -130,7 +129,7 @@ internal partial class Shell
             catch (Exception e) { summary = "Could not load Discord artwork. " + e.Message; }
         }
     }
-    bool Diagnostic => args.Any(x => x is "--capture" or "--check-player" or "--check-repeat" or "--smoke") && Environment.GetEnvironmentVariable("OPACITY_PROFILE") != null;
+    bool Diagnostic => args.Any(x => x is "--capture" or "--check-player" or "--check-repeat" or "--check-close" or "--smoke") && Environment.GetEnvironmentVariable("OPACITY_PROFILE") != null;
     partial void Configure()
     {
         string path = Environment.GetEnvironmentVariable("WMPL_WRAP_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "source", "repos", "media-player", "Legacy-WMP-Logger", "data");
@@ -138,70 +137,6 @@ internal partial class Shell
         summary = db.Get("lastImport", "");
         LoadAssets();
         sharing = !Diagnostic && db.Get("share", false);
-        background = !Diagnostic && db.Get("tray", false);
-        Closing += (_, e) =>
-        {
-            if (quitting || Diagnostic)
-                return;
-            if (importing && !background)
-            {
-                Info(ripping != null ? "Finish or stop the CD rip before closing." : "Wait for the library refresh to finish before closing.");
-                e.Cancel = true;
-                return;
-            }
-            if (!background)
-                return;
-            e.Cancel = true;
-            if (tray == null)
-            {
-                var menu = new System.Windows.Forms.ContextMenuStrip
-                {
-                    ShowImageMargin = false,
-                    ShowCheckMargin = false
-                };
-                StyleTray(menu);
-                menu.Items.Add("Open Opacity", null, (_, _) => RestorePlayer());
-                menu.Items.Add("Play / pause", null, (_, _) => Toggle());
-                menu.Items.Add("Quit", null, (_, _) => { if (importing) { RestorePlayer(); Info(ripping != null ? "Finish or stop the CD rip before quitting." : "The library is still refreshing."); return; } quitting = true; Close(); });
-                tray = new()
-                {
-                    Text = Title,
-                    Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
-                    ContextMenuStrip = menu
-                };
-                tray.DoubleClick += (_, _) => RestorePlayer();
-            }
-            tray.Visible = true;
-            Hide();
-        };
-        Closed += (_, _) => { presence.Dispose(); tray?.Dispose(); };
-    }
-    static System.Drawing.Color TrayColor(string key)
-    {
-        var c = BrushOf(key).Color;
-        return System.Drawing.Color.FromArgb(c.R, c.G, c.B);
-    }
-    static void StyleTray(System.Windows.Forms.ContextMenuStrip menu)
-    {
-        menu.BackColor = TrayColor(MenuBg);
-        menu.ForeColor = TrayColor(Ink);
-        menu.Renderer = new System.Windows.Forms.ToolStripProfessionalRenderer(new TrayColors()) { RoundedEdges = false };
-    }
-    sealed class TrayColors : System.Windows.Forms.ProfessionalColorTable
-    {
-        public override System.Drawing.Color ToolStripDropDownBackground => TrayColor(MenuBg);
-        public override System.Drawing.Color MenuItemSelected => TrayColor(MenuHighlight);
-        public override System.Drawing.Color MenuItemBorder => MenuItemSelected;
-        public override System.Drawing.Color MenuBorder => TrayColor(Ui.MenuBorder);
-    }
-    void RestorePlayer()
-    {
-        Show();
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-        Activate();
-        if (tray != null)
-            tray.Visible = false;
     }
     partial void Share()
     {

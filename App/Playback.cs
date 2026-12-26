@@ -79,7 +79,17 @@ internal partial class Shell
         LoadLibrary();
         Configure();
         ConnectNavigation();
-        Closing += (_, e) => { if (!e.Cancel && !LeaveEditor()) e.Cancel = true; };
+        Closing += (_, e) =>
+        {
+            if (e.Cancel) return;
+            if (importing)
+            {
+                e.Cancel = true;
+                Info(ripping != null ? "Finish or stop the CD rip before closing." : "Wait for the library refresh to finish before closing.");
+                return;
+            }
+            if (!LeaveEditor()) e.Cancel = true;
+        };
         resize.Tick += (_, _) => { resize.Stop(); Render(); };
         host.SizeChanged += (_, _) => { resize.Stop(); resize.Start(); };
         typing.Tick += (_, _) => { typing.Stop(); query = search.Text.Trim(); Navigate(query == "" ? "Home" : "Search"); };
@@ -158,7 +168,6 @@ internal partial class Shell
                 search.SelectAll();
             }
         };
-        Closed += (_, _) => { closing = true; tick.Stop(); resize.Stop(); typing.Stop(); };
         tick.Start();
         Render();
         Verify();

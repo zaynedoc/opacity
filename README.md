@@ -1,6 +1,6 @@
 # Opacity Wrap
 
-Version 0.5.0 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
+Version 0.5.1 for Windows x64. Open Opacity.exe to use the standalone player. Windows Media Player Legacy is only needed for a live WMPL refresh.
 
 ## Start listening
 
@@ -15,7 +15,7 @@ Version 0.5.0 for Windows x64. Open Opacity.exe to use the standalone player. Wi
 * **Settings → Appearance → Interface size** changes the desktop scale in 5% increments from 70% to 100%. Ctrl+Plus and Ctrl+Minus adjust it. Ctrl+0 restores the 75% default. Windows display scaling applies separately.
 * **Settings → Appearance → Scroll speed** adjusts the mouse wheel across Opacity from 50% to 200% in 10-point steps. Choose 100% for the original speed or Reset for 120%. Changes are saved automatically and leave Windows settings alone.
 * Imported lists keep their order. Editing one makes it independent of WMPL updates. Use the cover or options menu for a description and custom image. Duplicate entries are allowed.
-* Discord sharing and closing to the tray start off. Set an application ID or reuse Wrap's configuration. No music is uploaded. The client sends title, artist, artwork key, album and playback state to Discord only with sharing enabled.
+* Discord sharing starts off. Set an application ID or reuse Wrap's configuration. No music is uploaded. The client sends title, artist, artwork key, album and playback state to Discord only with sharing enabled.
 * Settings exports UTF-8 CSV. The optional WMPL_WRAP_DATA environment variable selects the default Wrap data folder. The application also checks the user's source/repos/media-player/Legacy-WMP-Logger/data folder on first setup.
 
 ## Listening stats
@@ -45,6 +45,8 @@ Auto search tries the release ID, then uses the barcode or artist and album when
 
 **Save changes** opens a preview. Confirming that preview stages file edits beside the originals, checks their audio payload and tag round trip, and saves backups under `%LOCALAPPDATA%\\Opacity\\Backups` with a files.json map. A failed batch attempts to restore replaced files. For manual recovery, close the player and use the map to copy originals back. Backups remain until removed. Unsupported fields, locked tracks or formats without verifiable audio boundaries can block the batch. MP3 and FLAC are the tested formats.
 
+Closing the window stops playback and exits Opacity. If files are being saved, the library is refreshing or a CD is being ripped, finish or stop that operation before closing.
+
 ## Local data
 
 The library and cache live in %LOCALAPPDATA%\Opacity. Close Opacity completely before copying this directory for backup. Replacing the executable preserves that profile. Local database contents, captures and CSV exports may include private information. Keep them out of source control.
@@ -53,7 +55,7 @@ Home uses lifetime rankings. Each legacy track contributes its cumulative count 
 
 ## Branding
 
-Windows uses `App/Assets/Mark.ico` for the executable, taskbar and tray. Its 17 sizes (16–256 px) come from `Branding/container.svg`. Keep the original PNG and SVG exports in `Branding` outside the app package. The combination mark is for promotion only. The wordmark uses Zalando Sans Extra Light.
+Windows uses `App/Assets/Mark.ico` for the executable and taskbar. Its 17 sizes (16–256 px) come from `Branding/container.svg`. Keep the original PNG and SVG exports in `Branding` outside the app package. The combination mark is for promotion only. The wordmark uses Zalando Sans Extra Light.
 
 ## Development
 
@@ -63,7 +65,7 @@ Use the .NET 10 SDK on Windows with Windows media components available. Run `dot
 
 Use a separate, disposable directory for every test. `dotnet run --project Tests -- <scratch-profile>` runs assertions. The optional second argument runs collection-specific migration checks against a reference archive. Passing `live` after it instead runs a live WMPL read. Never use a production profile for testing.
 
-For UI diagnostics set OPACITY_PROFILE to an isolated profile and start the executable with `--capture` to render 1920×1080, 1000×720 and a 150% virtual scale. The player checks use exactly two short silent fixtures indexed under the test profile's audio directory. `--check-player` tests pause and transition. `--check-repeat` tests queue clearing and repeat. Remove OPACITY_PROFILE after testing.
+For UI diagnostics set OPACITY_PROFILE to an isolated profile and start the executable with `--capture` to render 1920×1080, 1000×720 and a 150% virtual scale. The player checks use exactly two short silent fixtures indexed under the test profile's audio directory. `--check-player` tests pause and transition. `--check-repeat` tests queue clearing and repeat. `--check-close` creates a silent fixture in the disposable profile and verifies the Close button during playback with the legacy background preference enabled. Remove OPACITY_PROFILE after testing.
 
 The CD tests use generated PCM sectors, exercise both codecs and check cancellation, failed reads, changed discs, collisions and local title retention. Set `OPACITY_TEST_MB` to a separate cache folder to also test MusicBrainz disc, release and barcode lookups.
 

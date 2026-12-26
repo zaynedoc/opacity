@@ -88,9 +88,7 @@ internal partial class Shell
                 presence.Dispose();
             Render();
         });
-        var trayToggle = Switch("Close to tray", background, () => { background = !background; db.Put("tray", background); Render(); });
         var settings = Group(Setting("Show what I’m playing on Discord", share),
-            Setting("Keep running when I close the window", trayToggle, "The player stays in the system tray to keep Discord connected.", 94),
             Setting("Discord application ID", ActionButton("Set application ID", DiscordDialog)));
         var data = Group(Setting("Export data", ActionButton("Export CSV", ExportDialog), "Save track details, album tags and play counts to a CSV file.", 94));
         statusLabel = T(summary, 16, 400, Muted);

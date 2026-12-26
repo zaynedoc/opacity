@@ -3,12 +3,11 @@
 <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
 <OutputType>WinExe</OutputType>
 <UseWPF>true</UseWPF>
-<UseWindowsForms>true</UseWindowsForms>
 <Nullable>enable</Nullable>
 <ImplicitUsings>disable</ImplicitUsings>
 <AssemblyName>Opacity</AssemblyName>
 <ApplicationIcon>Assets\Mark.ico</ApplicationIcon><Product>Opacity Wrap</Product>
-<Version>0.5.0</Version>
+<Version>0.5.1</Version>
 </PropertyGroup>
 <ItemGroup>
 <PackageReference Include="CUETools.Codecs.FLAKE" Version="1.0.5" />

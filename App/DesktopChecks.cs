@@ -4,6 +4,15 @@ namespace Opal;
 
 internal partial class Shell
 {
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct MonitorRect { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct MonitorInfo { public int Size; public MonitorRect Monitor, Work; public uint Flags; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
     // Called only for --capture with an explicit test profile. No audio or global input.
     void DesktopChecks(string log)
     {
@@ -134,7 +143,10 @@ internal partial class Shell
             "one-pixel window outline covers the frame without intercepting input");
         var maximizeIcon = ((System.Windows.Shapes.Path)maximize.Content).Data.ToString();
         Click(maximize);
-        var workArea = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
+        var monitor = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle, 2), ref monitor))
+            throw new InvalidOperationException("Could not inspect the window monitor.");
+        var workArea = monitor.Work;
         var screenCorner = header.PointFromScreen(new Point(workArea.Right - 1, workArea.Top + 1));
         var cornerHit = header.InputHitTest(screenCorner) as DependencyObject;
         Check(!outline.IsVisible, "window outline hidden when maximized");

@@ -117,7 +117,6 @@ internal partial class Shell
     void SetAppearance(bool light)
     {
         ApplyPalette(light);
-        if (tray?.ContextMenuStrip is { } menu) StyleTray(menu);
     }
     FrameworkElement ThemeControl()
     {
