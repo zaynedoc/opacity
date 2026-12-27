@@ -69,9 +69,10 @@ internal partial class Shell
         playingMix = VisibleMixes.FirstOrDefault(m => m.Name == playingMix?.Name);
         db.Put("mixes", mixes);
         indexById = songs.ToDictionary(s => s.Id);
-        foreach (var link in db.Links().Where(x => x.Accepted))
-            if (indexById.TryGetValue(link.New, out var item))
-                indexById[link.Old] = item;
+        var aliases = db.Links().Where(x => x.Accepted).ToDictionary(x => x.Old, x => x.New);
+        foreach (var old in aliases.Keys)
+            if (indexById.TryGetValue(Library.Canonical(old, aliases), out var item))
+                indexById[old] = item;
     }
     void Save(Mix m, bool open = false)
     {
@@ -114,13 +115,14 @@ internal partial class Shell
         var small = BodyWidth < 1100;
         var top = Cols(small ? "118" : "188", "*");
         Place(top, Center(Btn(Mosaic(m, small ? 100 : 160), () => CoverMenu(m), "Customize playlist", small ? 100 : 160)));
-        var play = ActionButton("Play all", () => PlayCollection(tracks, false, m), true);
-        var random = ActionButton("Shuffle", () => PlayCollection(tracks, true, m), id: 1);
+        var play = ActionButton("Play all", () => StartCollection(tracks, false, m), true);
+        var random = ActionButton("Shuffle", () => StartCollection(tracks, true, m), id: 1);
         var add = ActionButton("Add songs", () => PickSongs(m));
         if (small) play.Padding = random.Padding = add.Padding = new Thickness(10, 0, 10, 0);
+        play.IsEnabled = random.IsEnabled = tracks.Length > 0;
         var controls = H(play, Gap(10), random, Gap(10), add, Gap(18),
             Btn(T("Rename", 18), () => Rename(m)), Gap(9), IconButton(37, "Playlist options", () => CoverMenu(m)));
-        var intro = V(T(m.Name, small ? 26 : 36, 700), Space(7), T($"{tracks.Length} tracks   ·   {Len(tracks)}" + (m.Description == "" ? "" : "   ·   " + m.Description), 17, 400, Muted), Space(small ? 6 : 15), controls);
+        var intro = V(Pair(T(m.Name, small ? 26 : 36, 700), AvailabilityBadge(m.Name, tracks)), Space(7), T($"{tracks.Length} tracks   ·   {Len(tracks)}" + (m.Description == "" ? "" : "   ·   " + m.Description), 17, 400, Muted), Space(small ? 6 : 15), controls);
         intro.VerticalAlignment = VerticalAlignment.Center;
         Place(top, intro, 0, 1);
         var right = FillBelow(top, Table(tracks, false, false, true), small ? 12 : 26);

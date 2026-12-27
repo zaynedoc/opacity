@@ -78,6 +78,11 @@ internal partial class Shell
                     mix.Keys.AddRange(["unavailable", items[0].Id]);
                     var saved = mix.Keys.ToArray();
                     Navigate("Playlists", mix.Name);
+                    await WaitFor(() => overlay != null, "Missing playlist entry was not reported on open.");
+                    Dismiss();
+                    Navigate("Playlists", mix.Name);
+                    await visit!.Pending!;
+                    if (overlay != null) throw new InvalidOperationException("The playlist notice repeated after dismissal.");
                     ClickPlaylistAction("Shuffle");
                     await WaitFor(() => Playing && mix.Recent > 0, "Playlist shuffle did not start or update Recents.");
                     var shuffled = queue.Prepend(song).ToArray();
@@ -86,6 +91,7 @@ internal partial class Shell
                         shuffled.SequenceEqual([items[0], items[1], items[0]]) || !mix.Keys.SequenceEqual(saved))
                         throw new InvalidOperationException("Shuffle lost entries, changed the saved order or included missing tracks.");
                     ClickPlaylistAction("Play all");
+                    await WaitFor(() => !shuffle, "Playlist availability check did not complete.");
                     if (shuffle || playingMix != mix || song != items[0] || !queue.SequenceEqual([items[1], items[0]]))
                         throw new InvalidOperationException("Play all did not restore playlist order.");
 

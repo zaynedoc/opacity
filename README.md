@@ -18,6 +18,14 @@ Version 0.5.2 for Windows x64. Open Opacity.exe to use the standalone player. Wi
 * Discord sharing starts off. Set an application ID or reuse Wrap's configuration. No music is uploaded. The client sends title, artist, artwork key, album and playback state to Discord only with sharing enabled.
 * Settings exports UTF-8 CSV. The optional WMPL_WRAP_DATA environment variable selects the default Wrap data folder. The application also checks the user's source/repos/media-player/Legacy-WMP-Logger/data folder on first setup.
 
+## Unavailable tracks
+
+Opening an album or playlist checks its file paths in the background. Opacity groups unavailable tracks in one notice. Dismiss it to keep listening. The count above the tracks reopens the notice. A new unavailable track can trigger a new notice during the same session. Play and Shuffle skip unavailable files without changing the saved order.
+
+Reconnect a drive and choose **Check again**, or reopen the collection. For moved files choose **Locate tracks** and select the folder to search, including subfolders. Review the old and new paths, then choose **Relink selected**. Matches use tags and duration. Ambiguous results require a selection. Previously decided matches and files already in the library are excluded. **Settings → Relocated tracks → Review matches** lets you undo or restore links.
+
+These checks never copy, move or edit your music. There is no continuous folder monitor or automatic audio backup.
+
 ## Listening stats
 
 Select the bar chart beside Library. Choose a day, Monday–Sunday week, month, year, all time or inclusive custom range. Arrows move one period at a time. Select a chart bar to explore a shorter range. Hover for the value. The comparison uses the preceding calendar period or an equally long custom range.

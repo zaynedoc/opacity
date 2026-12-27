@@ -90,7 +90,7 @@ internal sealed partial class Library
         }
         Put(EditsKey, edits);
     }
-    static string Canonical(string id, Dictionary<string, string> aliases)
+    internal static string Canonical(string id, Dictionary<string, string> aliases)
     {
         for (int i = 0; i < aliases.Count && aliases.TryGetValue(id, out var next); i++)
             id = next;

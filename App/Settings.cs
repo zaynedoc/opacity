@@ -99,7 +99,7 @@ internal partial class Shell
             Setting("Windows Media Player Legacy", refresh, archive == "" ? "Read current tracks, playlists and play counts." : "Refresh WMPL and Wrap history on demand.", 94),
             Setting("WMPL Wrap history", H(ActionButton("Choose folder", ChooseArchive), Gap(10), ActionButton("Import history", () => { if (archive == "") ChooseArchive(); else RefreshLibrary(archive, false, ""); })), archive == "" ? "Select the data folder containing snapshots." : archive, 94),
             Setting("Local music", ActionButton("Add folder", ChooseMusic), "Add new tracks or rescan a folder after moving files.", 94),
-            Setting("Relocated tracks", ActionButton("Review matches", ReviewLinks), "Undo or restore automatic matches.", 94)),
+            Setting("Relocated tracks", ActionButton("Review matches", ReviewLinks), "Undo or restore track matches.", 94)),
             Space(14), statusLabel, Space(10), T($"{songs.Count:N0} tracks   ·   {songs.Sum(x => x.Plays):N0} lifetime plays   ·   {assets.AlbumArtMappings.Length} Discord artwork mappings", 17, 400, Muted), Space(30));
         var stack = V(T("Settings", 38, 700));
         if (songs.Count == 0)
@@ -202,7 +202,7 @@ internal partial class Shell
         var files = db.Get("paths", new Dictionary<string, string>());
         if (links.Count == 0)
         {
-            Info("No automatic matches yet.");
+            Info("No track matches yet.");
             return;
         }
         var filter = Field("");

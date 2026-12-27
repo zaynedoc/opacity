@@ -9,14 +9,29 @@ internal partial class Shell
         if (size < 215 || track.Missing)
             return fallback;
         var key = "embedded:" + track.AlbumKey;
+        if (images.TryGetValue(key, out var cached))
+        {
+            fallback.Child = null;
+            fallback.Background = cached;
+        }
+        else LoadEmbeddedArt(fallback, key, track, visit);
+        return fallback;
+    }
+
+    // Album navigation must not open a potentially offline track on the UI thread.
+    async void LoadEmbeddedArt(Border fallback, string key, Song track, Visit? collection)
+    {
         try
         {
-            if (!images.TryGetValue(key, out var brush))
+            if (collection?.Pending is Task check) await check;
+            if (closing || collection != visit || track.Missing) return;
+            var path = track.Path;
+            var brush = await Task.Run(() =>
             {
-                using var file = TagLib.File.Create(track.Path);
+                using var file = TagLib.File.Create(path);
                 var raw = file.Tag.Pictures.FirstOrDefault()?.Data.Data;
                 if (raw == null || raw.Length == 0 || raw.Length > 24 * 1024 * 1024)
-                    return fallback;
+                    return null;
                 using var stream = new MemoryStream(raw);
                 var bmp = new BitmapImage();
                 bmp.BeginInit();
@@ -25,15 +40,16 @@ internal partial class Shell
                 bmp.DecodePixelWidth = 1000;
                 bmp.EndInit();
                 bmp.Freeze();
-                brush = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
-                brush.Freeze();
-                images[key] = brush;
-            }
+                var result = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
+                result.Freeze();
+                return result;
+            });
+            if (closing || brush == null) return;
+            images[key] = brush;
             fallback.Child = null;
             fallback.Background = brush;
         }
         catch (Exception) { /* Unreadable optional artwork keeps the folder cover. */ }
-        return fallback;
     }
     Border Art(string file, double size, double radius = 6)
     {
@@ -65,7 +81,7 @@ internal partial class Shell
         catch { }
         return box;
     }
-    static string Clock(double seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
+    internal static string Clock(double seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
     static FrameworkElement Scroll(UIElement content) => new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly };
     static T Center<T>(T el) where T : FrameworkElement
     {

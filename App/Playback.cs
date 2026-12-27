@@ -175,6 +175,7 @@ internal partial class Shell
     void LoadLibrary()
     {
         listening = null;
+        LeaveCollection();
         songs = db.Load();
         song = songs.FirstOrDefault(x => x.Id == song?.Id) ?? (active != null ? song : songs.Where(x => !x.Missing).MaxBy(x => x.Recent));
         ReloadLists();
@@ -203,6 +204,7 @@ internal partial class Shell
                 back.Push((page, detail));
             forward.Clear();
         }
+        LeaveCollection();
         page = target;
         detail = key;
         Render();
@@ -219,6 +221,7 @@ internal partial class Shell
         if (overlay != null || !stack.TryPop(out var dest))
             return;
         (dir < 0 ? forward : back).Push((page, detail));
+        LeaveCollection();
         (page, detail) = dest;
         query = page == "Search" ? detail : "";
         search.Text = query;
@@ -259,6 +262,8 @@ internal partial class Shell
     }
     void Render()
     {
+        if (visit != null && (editing != null || page is not ("Album" or "Playlists") || (page == "Playlists" && CurrentMix == null)))
+            LeaveCollection();
         playerFrame = null;
         updateRip = null;
         UpdateHeader();
@@ -296,11 +301,10 @@ internal partial class Shell
     }
     void PlayCollection(Song[] tracks, bool shuffled, Mix? playlist = null)
     {
-        var available = tracks.Where(s => !s.Missing && File.Exists(s.Path)).ToArray();
+        var available = tracks.Where(s => !s.Missing).ToArray();
         if (available.Length == 0)
         {
-            Info(playlist != null ? "Add available tracks to play this list." :
-                "No tracks are available. Reconnect the drive or refresh the library.");
+            MissingDialog(tracks.DistinctBy(s => s.Id).ToArray(), playlist?.Name ?? tracks.FirstOrDefault()?.Album ?? "");
             return;
         }
         shuffle = shuffled;
@@ -329,9 +333,9 @@ internal partial class Shell
         var items = source.ToList();
         if (index < 0 || index >= items.Count)
             return;
-        if (!File.Exists(items[index].Path))
+        if (items[index].Missing)
         {
-            Info("This track is unavailable. Reconnect the drive or refresh the library.");
+            MissingDialog([items[index]], items[index].Title);
             return;
         }
         playingMix = playlist;
@@ -351,9 +355,10 @@ internal partial class Shell
         chain = null;
         player.Pause();
         player.Source = null;
-        if (!File.Exists(song.Path))
+        if (song.Missing)
         {
-            Error("File unavailable");
+            RefreshPlayer();
+            MissingDialog([song], song.Title);
             return;
         }
         try
@@ -399,9 +404,9 @@ internal partial class Shell
     void PlayQueued(int index)
     {
         if ((uint)index >= queue.Count) return;
-        if (!File.Exists(queue[index].Path))
+        if (queue[index].Missing)
         {
-            Info("This track is unavailable. Reconnect the drive or refresh the library.");
+            MissingDialog([queue[index]], queue[index].Title);
             return;
         }
         // Jump within the list without discarding its beginning.
@@ -462,13 +467,24 @@ internal partial class Shell
         }
         RefreshPlayer();
     }
-    void Error(string text)
+    async void Error(string text)
     {
         active = null;
         chain = null;
         player.Source = null;
         RefreshPlayer();
-        Info("Could not play this file. " + text);
+        var failed = song;
+        if (failed == null) return;
+        var missing = await Availability.Missing([failed], default);
+        if (closing || active != null || song != failed || overlay != null) return;
+        if (missing.Count > 0)
+        {
+            failed.Missing = true;
+            if (visit != null) UpdateBadge(visit);
+            foreach (var line in Descendants<TrackLine>(host)) line.Mark(song.Id);
+            MissingDialog([failed], failed.Title);
+        }
+        else RelocationMessage("Couldn’t play this file", text);
     }
     void Toggle()
     {

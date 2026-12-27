@@ -7,12 +7,16 @@ internal partial class Shell
     {
         if (overlay == null)
             return;
+        locating?.Cancel();
+        locating = null;
         lookup?.Cancel();
         lookup = null;
         frame.Children.Remove(overlay);
         overlay = null;
         header.IsHitTestVisible = host.IsHitTestVisible = true;
         Keyboard.Focus(this);
+        if (visit is { Deferred: true } current)
+            Dispatch(() => NotifyUnavailable(current));
     }
     static Border Rule() => Box(null, Line, 0, double.NaN, 1);
     static Border Input(TextBox input, string hint, bool icon = false)

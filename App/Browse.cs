@@ -28,12 +28,14 @@ internal sealed partial class SongList : ListBox
         if ((int)item == sourceIndex && row.Content is Grid grid) HighlightSource(grid);
     }
 }
-internal sealed class TrackLine(string id, Button target, TextBlock title) : Grid
+internal sealed class TrackLine(Song track, Button target, TextBlock title, TextBlock length) : Grid
 {
     internal void Mark(string? current)
     {
-        target.Background = current == id ? BrushOf(Selected) : Brushes.Transparent;
-        title.Foreground = BrushOf(current == id ? Accent : Ink);
+        length.Text = track.Missing ? "Missing" : Shell.Clock(track.Seconds);
+        length.Foreground = BrushOf(track.Missing ? WarningInk : Muted);
+        target.Background = current == track.Id ? BrushOf(Selected) : Brushes.Transparent;
+        title.Foreground = BrushOf(current == track.Id ? Accent : Ink);
     }
 }
 
@@ -96,7 +98,7 @@ internal partial class Shell
             Place(row, T((++index) + ".", 17, 400, Muted));
             Place(row, Pad(T(label, 18, 500), 0, 0, 10, 0), 0, 1);
             Place(row, T($"{n:N0} " + (n == 1 ? "listen" : "listens"), 17, 400, Muted), 0, 2);
-            stack.Children.Add(Btn(row, () => { if (kind == "Artists") Navigate("Artists", s.AlbumArtist); else if (kind == "Albums") Album(s); else Play([s]); }, label, 35));
+            stack.Children.Add(Btn(row, () => { if (kind == "Artists") Navigate("Artists", s.AlbumArtist); else if (kind == "Albums") Album(s); else PlayTrack([s]); }, label, 35));
         }
         if (index == 0)
             stack.Children.Add(T("No completed plays yet", 17, 400, Muted));
@@ -217,9 +219,17 @@ internal partial class Shell
     {
         var s = items[i];
         var options = new List<(string, Action)>{
-            ("Play now",()=>Play(items,i, playlist ? CurrentMix : null)),
-            ("Play next",()=>{if(active==null)Play([s], playlist: playlist ? CurrentMix : null);else{queue.Insert(0,s);ChangeQueue();}}),
-            ("Add to queue",()=>{queue.Add(s);ChangeQueue();}),
+            ("Play now",()=>PlayTrack(items,i, playlist ? CurrentMix : null)),
+            ("Play next", () =>
+            {
+                if (s.Missing || active == null) PlayTrack([s], playlist: playlist ? CurrentMix : null);
+                else { queue.Insert(0, s); ChangeQueue(); }
+            }),
+            ("Add to queue", () =>
+            {
+                if (s.Missing) MissingDialog([s], s.Title);
+                else { queue.Add(s); ChangeQueue(); }
+            }),
             ("Add to playlist…",()=>AddToList([s])),
             ("Open album",()=>Album(s)),
             ("View artist",()=>Navigate("Artists",s.AlbumArtist)),
@@ -263,9 +273,10 @@ internal partial class Shell
             Place(row, Pad(T(album ? s.Original : s.Artist, 17, 400, Muted), 0, 0, 12, 0), 0, 2);
             if (!album)
                 Place(row, Pad(T(s.Album, 17, 400, Muted), 0, 0, 12, 0), 0, 3);
-            Place(row, Center(T(s.Missing ? "Missing" : Clock(s.Seconds), 17, 400, Muted)), 0, album ? 3 : 4);
-            var button = Btn(row, () => Play(items, i, playlist ? CurrentMix : null), s.Title + " · " + s.Plays + " listens", 63, surface: true);
-            var line = new TrackLine(s.Id, button, title);
+            var length = T("", 17);
+            Place(row, Center(length), 0, album ? 3 : 4);
+            var button = Btn(row, () => PlayTrack(items, i, playlist ? CurrentMix : null), s.Title + " · " + s.Plays + " listens", 63, surface: true);
+            var line = new TrackLine(s, button, title, length);
             line.Mark(song?.Id);
             Place(line, button);
             var dots = IconButton(37, "Track options", () => TrackMenu(items, i, playlist));
@@ -295,9 +306,10 @@ internal partial class Shell
         if (items.Length == 0)
             return Empty();
         var a = items[0];
+        var badge = AvailabilityBadge(a.Album, items);
         var cover = Math.Min(434, Math.Floor(BodyWidth * .32) - 18);
-        var play = ActionButton("Play album", () => PlayCollection(items, false), true);
-        var random = ActionButton("Shuffle", () => PlayCollection(items, true), id: 1);
+        var play = ActionButton("Play album", () => StartCollection(items, false), true);
+        var random = ActionButton("Shuffle", () => StartCollection(items, true), id: 1);
         var add = ActionButton("Add to playlist", () => AddToList(items));
         play.Padding = random.Padding = add.Padding = new Thickness(8, 0, 8, 0);
         bool compact = cover < 370;
@@ -311,7 +323,7 @@ internal partial class Shell
         var body = Cols((cover + 18).ToString(), "30", "*");
         Place(body, Scroll(side));
         Place(body, Table(items, true), 0, 2);
-        return FillBelow(Pair(T("Album", 38, 700), ActionButton("Edit metadata", () => EditAlbum(items))), body, 24);
+        return FillBelow(Pair(H(T("Album", 38, 700), Gap(18), badge), ActionButton("Edit metadata", () => EditAlbum(items))), body, 24);
     }
     FrameworkElement SplitView(IEnumerable<(string name, int count)> entries, string selected, Action<string> choose, FrameworkElement right)
     {

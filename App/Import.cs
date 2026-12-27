@@ -161,13 +161,20 @@ internal sealed class ImportData
         }
         finally { Release(items); Release(player); }
     }
-    public void ReadFolder(string folder)
+    internal static IEnumerable<string> AudioFiles(string folder, System.Threading.CancellationToken token)
     {
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
         foreach (var path in Directory.EnumerateFiles(folder, "*", options))
         {
-            if (!new[] { ".mp3", ".flac", ".m4a", ".wav", ".aac", ".wma", ".ogg", ".alac" }.Contains(Path.GetExtension(path).ToLowerInvariant()))
-                continue;
+            token.ThrowIfCancellationRequested();
+            if (Path.GetExtension(path).ToLowerInvariant() is ".mp3" or ".flac" or ".m4a" or ".wav" or ".aac" or ".wma" or ".ogg" or ".alac")
+                yield return path;
+        }
+    }
+    public void ReadFolder(string folder)
+    {
+        foreach (var path in AudioFiles(folder, default))
+        {
             var row = new SourceRow(path, "", "", "", "", 0);
             Latest.TryAdd(row.Key, row);
         }
@@ -175,10 +182,9 @@ internal sealed class ImportData
             throw new InvalidDataException("No supported audio files found.");
         Captured = DateTimeOffset.UtcNow;
     }
-    public IEnumerable<Song> Scan(string root, Action<string> progress)
+    public IEnumerable<Song> Scan(string? root, Action<string> progress)
     {
-        var art = Path.Combine(root, "Art");
-        Directory.CreateDirectory(art);
+        var art = root == null ? null : Directory.CreateDirectory(Path.Combine(root, "Art")).FullName;
         var folders = new Dictionary<string, string>();
         int i = 0;
         foreach (var (key, r) in Latest)
@@ -216,7 +222,8 @@ internal sealed class ImportData
                     song.Release = tag.MusicBrainzReleaseId ?? "";
                     song.Credits = string.Join(" ", tag.Performers);
                     song.Added = File.GetCreationTimeUtc(path).Ticks;
-                    if (!folders.TryGetValue(dir, out var cover))
+                    string? cover = null;
+                    if (art != null && !folders.TryGetValue(dir, out cover))
                     {
                         cover = new[] { "Folder.jpg", "cover.jpg", "cover.png", "front.jpg" }.Select(x => Path.Combine(dir, x)).FirstOrDefault(File.Exists) ?? "";
                         if (cover.Length == 0 && tag.Pictures.FirstOrDefault() is { } pic)
@@ -231,8 +238,8 @@ internal sealed class ImportData
                         if (cover.Length > 0)
                             folders[dir] = cover;
                     }
-                    song.Cover = cover;
-                    if (string.IsNullOrEmpty(song.Cover) && File.Exists(r.AlbumArtUrl))
+                    song.Cover = cover ?? "";
+                    if (art != null && string.IsNullOrEmpty(song.Cover) && File.Exists(r.AlbumArtUrl))
                         song.Cover = r.AlbumArtUrl;
                 }
                 catch { Errors++; }
