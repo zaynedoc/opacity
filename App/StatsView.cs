@@ -26,8 +26,7 @@ internal partial class Shell
         if (!listening.IsCompletedSuccessfully)
             return Card(Center(T("Loading listening history…", 19, 500, Muted)));
 
-        var log = listening.Result;
-        var source = ListeningLog.Scope(log.Entries, detail);
+        var source = ListeningLog.Scope(listening.Result.Entries, detail);
         var current = source.Where(x => period.Contains(x.At)).ToArray();
         var mode = detail.StartsWith("Tracks/") ? "History" : detail == "" ? statsTab : scopedHistory ? "History" : "Tracks";
         var seed = source.FirstOrDefault();
@@ -45,7 +44,7 @@ internal partial class Shell
         }
         bool compact = host.ActualHeight < 760;
         var cards = Cols(BodyWidth < 1080 ? "252" : "300", "20", "*");
-        Place(cards, Totals(source, current, log, compact));
+        Place(cards, Totals(source, current, compact));
         Place(cards, Activity(current, compact), 0, 2);
         var body = Rows("50", "18", compact ? "177" : "218", "20", "*");
         Place(body, Pair(Pad(title, 0, 0, 14, 0), DateControls()));
@@ -108,30 +107,22 @@ internal partial class Shell
             Right(H(ActionButton("Cancel", Dismiss), Gap(12), ActionButton("Apply", Apply, true)))), 540, start);
         start.SelectAll();
     }
-    FrameworkElement Totals(ListenEntry[] source, ListenEntry[] current, ListeningLog log, bool compact)
+    FrameworkElement Totals(ListenEntry[] source, ListenEntry[] current, bool compact)
     {
         var lifetime = period == ListeningRange.Lifetime;
         var prior = period.Shift(-1);
         var previous = lifetime ? [] : source.Where(e => prior.Contains(e.At)).ToArray();
         var listens = current.Sum(e => e.Count);
         var seconds = current.Sum(e => e.Seconds);
-        var unknown = source.Where(e => e.At == null).Sum(e => e.Count);
         var caption = lifetime ? "All-time listens" : "Listens";
-        void Explain()
-        {
-            var notes = T("Opacity records a listen at natural completion after at least half the track has played. " +
-                "Listening time is estimated from track length.\n\nWMPL changes use the ending snapshot’s local date. " +
-                "History shows the observed intervals. Only dated listens appear in the chart and date filters.\n\n" +
-                (detail == "" ? $"{log.Baseline:N0} listens predate tracking. {unknown - log.Baseline:N0} more have no recorded interval."
-                              : $"{unknown:N0} listens have no recorded interval."), 18, 400, Muted);
-            notes.TextWrapping = TextWrapping.Wrap;
-            Dialog("How listens are counted", V(notes, Space(28), Right(ActionButton("Done", Dismiss, true))), 600);
-        }
-        var layout = V(Pair(T(caption, 17, 500, Muted), Link("Info", Explain)),
+        var layout = V(T(caption, 17, 500, Muted),
             T($"{listens:N0}", compact ? 30 : 36, 700), Space(compact ? 4 : 12), T("Listening time", 17, 500, Muted),
             T(ListeningTime(seconds), compact ? 26 : 30, 600), Space(compact ? 6 : 12));
         if (lifetime)
+        {
+            var unknown = source.Where(e => e.At == null).Sum(e => e.Count);
             layout.Children.Add(T($"{unknown:N0} undated listens", 16, 400, Muted));
+        }
         else
         {
             double before = byTime ? previous.Sum(e => e.Seconds) : previous.Sum(e => e.Count);
