@@ -211,7 +211,9 @@ internal partial class Shell
         var labels = V(T(s.Album + "   ·   " + s.AlbumArtist, 22, 600), Space(9), folder);
         labels.VerticalAlignment = VerticalAlignment.Center;
         Place(info, labels, 0, 1);
-        Dialog("Rip complete", V(Space(16), info, Space(36), Right(H(ActionButton("Done", () => Finish(false)),
-            Gap(12), ActionButton("View album", () => Finish(true), true)))), Math.Min(808, BodyWidth - 32));
+        var buttons = H(ActionButton("Done", () => Finish(false)), Gap(12), ActionButton("View album", () => Finish(true), true));
+        var actions = assets.ApplicationId == "" ? Right(buttons) :
+            Pair(LeftAligned(Link("Discord artwork", () => EditDiscordArtwork(Mapping.For(s), s, () => RipComplete(draft)))), buttons);
+        Dialog("Rip complete", V(Space(16), info, Space(36), actions), Math.Min(808, BodyWidth - 32));
     }
 }

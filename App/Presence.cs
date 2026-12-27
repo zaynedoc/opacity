@@ -1,9 +1,67 @@
 using DiscordRPC;
 namespace Opal;
 
-internal sealed record Mapping(string AlbumArtist, string AlbumTitle, string AssetKey);
-internal sealed record AssetsConfig(string ApplicationId, Mapping[] AlbumArtMappings)
+internal sealed record Mapping(string AlbumArtist, string AlbumTitle, string AssetKey)
 {
+    static string Clean(string text) => string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    public static Mapping For(Song song) => new Mapping(
+        string.IsNullOrWhiteSpace(song.AlbumArtist) ? song.Artist : song.AlbumArtist, song.Album, "").Normalized();
+    public Mapping Normalized() => new(Clean(AlbumArtist), Clean(AlbumTitle), AssetKey?.Trim().ToLowerInvariant() ?? "");
+    internal string Identity => AlbumArtist + "\u001f" + AlbumTitle;
+    public bool SameAlbum(Mapping other) =>
+        string.Equals(AlbumArtist, other.AlbumArtist, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(AlbumTitle, other.AlbumTitle, StringComparison.OrdinalIgnoreCase);
+
+    public static string KeyFromInput(string input)
+    {
+        string key = input.Trim().ToLowerInvariant();
+        if (key.Length > 256 || key.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "";
+        return Path.GetExtension(key) is ".png" or ".jpg" or ".jpeg" or ".webp"
+            ? Path.GetFileNameWithoutExtension(key).Trim() : key;
+    }
+}
+internal sealed record AssetsConfig(string ApplicationId, Mapping[] AlbumArtMappings, bool ArtworkManaged = false)
+{
+    public Mapping? Find(Mapping album) => AlbumArtMappings.LastOrDefault(album.SameAlbum);
+    public string Artwork(Song song) => Find(Mapping.For(song))?.AssetKey ?? "wmp_empty";
+
+    public AssetsConfig ForApplication(Library db, string id)
+    {
+        if (ApplicationId == id || ApplicationId == "") return this with { ApplicationId = id };
+        // Keys belong to a specific Discord application. Preserve them when switching IDs.
+        db.Put("discord:" + ApplicationId, this);
+        return db.Get("discord:" + id, new AssetsConfig(id, [])).Normalized();
+    }
+
+    public bool CanImport => !ArtworkManaged && AlbumArtMappings.Length == 0;
+
+    public AssetsConfig Remove(Mapping album) => this with
+    {
+        ArtworkManaged = true,
+        AlbumArtMappings = AlbumArtMappings.Where(m => !album.SameAlbum(m)).ToArray()
+    };
+
+    public AssetsConfig Save(Mapping input)
+    {
+        var item = input.Normalized();
+        if (item.AlbumArtist == "" || item.AlbumTitle == "" || item.AssetKey == "")
+            throw new ArgumentException("Enter an album artist, title and Discord asset key.");
+        return this with
+        {
+            ArtworkManaged = true,
+            AlbumArtMappings = [.. AlbumArtMappings.Where(m => !item.SameAlbum(m)), item]
+        };
+    }
+
+    // Wrap uses the last non-empty key for each normalized artist/title pair.
+    public AssetsConfig Normalized() => this with
+    {
+        AlbumArtMappings = AlbumArtMappings.OfType<Mapping>().Select(m => m.Normalized())
+            .Where(m => m.AlbumArtist != "" && m.AlbumTitle != "" && m.AssetKey != "")
+            .GroupBy(m => m.Identity, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.Last()).ToArray()
+    };
+
     public static AssetsConfig Read(string folder)
     {
         var file = Path.Combine(folder, "desktop-settings.json");
@@ -12,17 +70,9 @@ internal sealed record AssetsConfig(string ApplicationId, Mapping[] AlbumArtMapp
             using var doc = JsonDocument.Parse(File.ReadAllBytes(file));
             if (doc.RootElement.TryGetProperty("DiscordRpc", out var rpc) &&
                rpc.Deserialize<AssetsConfig>() is { ApplicationId: not null, AlbumArtMappings: not null } config)
-                return config;
+                return config.Normalized();
         }
         return new("", []);
-    }
-    public string Artwork(Song s)
-    {
-        bool Match(string? a, string b) => string.Equals(a?.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
-        var options = AlbumArtMappings.Where(m => Match(m.AlbumTitle, s.Album)).ToArray();
-        var key = (options.FirstOrDefault(m => Match(m.AlbumArtist, s.AlbumArtist) || Match(m.AlbumArtist, s.Artist)) ??
-            (options.Length == 1 ? options[0] : null))?.AssetKey;
-        return string.IsNullOrWhiteSpace(key) ? "wmp_empty" : key;
     }
 }
 internal interface IStatus : IDisposable
@@ -50,6 +100,7 @@ internal sealed class DiscordStatus : IStatus
 internal sealed class Presence(Func<string, IStatus> connect) : IDisposable
 {
     IStatus? status;
+    AssetsConfig? lastPrefs;
     string last = "";
     DateTime expected, retry;
     static string Limit(string value)
@@ -70,7 +121,7 @@ internal sealed class Presence(Func<string, IStatus> connect) : IDisposable
             return;
         string key = prefs.ApplicationId + "|" + song.Id + "|" + playing;
         var start = now.AddSeconds(-Math.Max(0, position));
-        if (last == key && (!playing || Math.Abs((start - expected).TotalSeconds) < 2))
+        if (ReferenceEquals(lastPrefs, prefs) && last == key && (!playing || Math.Abs((start - expected).TotalSeconds) < 2))
             return;
         try
         {
@@ -83,6 +134,7 @@ internal sealed class Presence(Func<string, IStatus> connect) : IDisposable
                 Timestamps = playing ? new Timestamps(start) : new Timestamps()
             });
             last = key;
+            lastPrefs = prefs;
             expected = start;
         }
         catch { Dispose(); retry = now.AddSeconds(30); }
@@ -100,6 +152,7 @@ internal sealed class Presence(Func<string, IStatus> connect) : IDisposable
         }
         catch { }
         status = null;
+        lastPrefs = null;
         last = "";
         retry = default;
     }
@@ -111,18 +164,15 @@ internal partial class Shell
     bool sharing;
     void LoadAssets()
     {
-        assets = db.Get("discord", new AssetsConfig("", []));
-        if (assets.AlbumArtMappings.Length == 0)
+        assets = db.Get("discord", new AssetsConfig("", [])).Normalized();
+        if (assets.CanImport)
         {
             try
             {
                 var imported = AssetsConfig.Read(archive);
-                if (imported.ApplicationId != "")
+                if (imported.ApplicationId != "" && (assets.ApplicationId == "" || assets.ApplicationId == imported.ApplicationId))
                 {
-                    assets = assets.ApplicationId == "" ? imported : imported with
-                    {
-                        ApplicationId = assets.ApplicationId
-                    };
+                    assets = imported;
                     db.Put("discord", assets);
                 }
             }

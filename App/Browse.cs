@@ -357,7 +357,14 @@ internal partial class Shell
         var body = Cols((cover + 18).ToString(), "30", "*");
         Place(body, Scroll(side));
         Place(body, Table(items, true), 0, 2);
-        return FillBelow(Pair(H(T("Album", 38, 700), Gap(18), badge), ActionButton("Edit metadata", () => EditAlbum(items))), body, 24);
+        var tools = H();
+        if (assets.ApplicationId != "")
+        {
+            tools.Children.Add(Link("Discord artwork", () => EditDiscordArtwork(Mapping.For(a), a)));
+            tools.Children.Add(Gap(22));
+        }
+        tools.Children.Add(ActionButton("Edit metadata", () => EditAlbum(items)));
+        return FillBelow(Pair(H(T("Album", 38, 700), Gap(18), badge), tools), body, 24);
     }
     FrameworkElement SplitView(IEnumerable<(string name, int count)> entries, string selected, Action<string> choose, FrameworkElement right)
     {

@@ -18,6 +18,14 @@ Version 0.5.2 for Windows x64. Open Opacity.exe to use the standalone player. Wi
 * Discord sharing starts off. Set an application ID or reuse Wrap's configuration. No music is uploaded. The client sends title, artist, artwork key, album and playback state to Discord only with sharing enabled.
 * Settings exports UTF-8 CSV. The optional WMPL_WRAP_DATA environment variable selects the default Wrap data folder. The application also checks the user's source/repos/media-player/Legacy-WMP-Logger/data folder on first setup.
 
+## Discord album artwork
+
+1. Set the application ID under **Settings → Discord Rich Presence**, or reuse the ID and mappings imported from WMPL Wrap. Sharing stays off until you enable it.
+2. Open **Manage artwork** and search for an album, use the current track, or create a mapping manually. With an application ID set, **Discord artwork** is also available on the album page and in **Rip complete**.
+3. **Open Art Assets** opens the Discord Developer Portal. Upload the cover to that application, then enter the saved asset key in Opacity. An image filename such as `Bunka.png` becomes `bunka`. If you renamed it in Discord, use the key shown there.
+
+Opacity matches the album artist and title, ignoring case and repeated whitespace. The track artist is used only when the album artist is empty. Unmapped albums use `wmp_empty` if you uploaded that fallback. Mappings are local to each application ID. Removing one leaves both the audio files and the Discord upload untouched. The preview uses local artwork. Discord resolves the saved key.
+
 ## Copy music to playlists
 
 Hover over a track to reveal a checkbox in place of its duration. Select tracks in an album, the Tracks tab, search results or a playlist. Shift-click a checkbox for a range, Ctrl-click a row to toggle it, or use Ctrl+A for all rows. Playlist names have the same control in place of their track count. Selections belong to one view at a time.

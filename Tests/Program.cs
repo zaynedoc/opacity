@@ -95,12 +95,39 @@ Check(!segments.Finish(6, true), "no double credit for replayed segments");
 var fake = new TestStatus();
 var prefs = new AssetsConfig("123456789", [new Mapping("Performer", "Box", "shared")]);
 var demo = new Song { AlbumArtist = "Performer", Album = "Box", Artist = "Performer", Title = "テスト", Original = "test" };
+System.IO.File.WriteAllText(System.IO.Path.Combine(temp, "desktop-settings.json"), """
+    {"DiscordRpc":{"ApplicationId":"123456789","AlbumArtMappings":[
+      {"AlbumArtist":"The Artist","AlbumTitle":"Box","AssetKey":"old"},
+      {"AlbumArtist":" The  Artist ","AlbumTitle":" BOX ","AssetKey":" NEW "},
+      {"AlbumArtist":"The Artist","AlbumTitle":"Box","AssetKey":" "}]}}
+    """);
+var wrap = AssetsConfig.Read(temp);
+var compilation = new Song { AlbumArtist = "the artist", Album = "Box", Artist = "Guest" };
+Check(wrap.AlbumArtMappings.Length == 1 && wrap.Artwork(compilation) == "new", "Wrap import normalizes album identity and keeps the last valid key");
+compilation.AlbumArtist = "Another Artist";
+compilation.Artist = "The Artist";
+Check(wrap.Artwork(compilation) == "wmp_empty", "same title and guest artist do not leak another album's artwork");
+compilation.AlbumArtist = "";
+Check(wrap.Artwork(compilation) == "new", "missing album artist falls back to track artist");
+Check(Mapping.KeyFromInput(" Bunka.PNG ") == "bunka" && Mapping.KeyFromInput("album.v2") == "album.v2"
+    && Mapping.KeyFromInput(@"C:\Pictures\cover.jpg") == "" && Mapping.KeyFromInput("https://example.org/image") == "", "Discord filename, exact key and invalid paths");
+var updated = prefs.Save(new Mapping(" performer  ", "BOX", "replacement"));
+var otherApp = updated.ForApplication(store, "123456780");
+Check(otherApp.Artwork(demo) == "wmp_empty" && otherApp.ForApplication(store, prefs.ApplicationId).Artwork(demo) == "replacement", "switching Discord applications preserves separate mappings");
+var cleared = updated.Remove(Mapping.For(demo));
+store.Put("discord", cleared);
+var reloaded = store.Get("discord", prefs);
+Check(reloaded.AlbumArtMappings.Length == 0 && !reloaded.CanImport, "deleting the final mapping survives restart without automatic reimport");
 using (var presence = new Presence(_ => fake))
 {
     presence.Update(prefs, true, demo, true, 32);
     Check(fake.Data?.Details == demo.Title && fake.Data.Assets.LargeImageKey == "shared" && fake.Data.Timestamps.Start != null, "Discord playing, elapsed time and mapping");
     presence.Update(prefs, true, demo, false, 32);
     Check(fake.Data?.State.Contains("Paused") == true && fake.Data.Timestamps.Start == null, "Discord paused");
+    presence.Update(updated, true, demo, false, 32);
+    Check(updated.AlbumArtMappings.Length == 1 && fake.Data?.Assets.LargeImageKey == "replacement", "editing artwork refreshes the same paused track");
+    presence.Update(cleared, true, demo, false, 32);
+    Check(fake.Data?.Assets.LargeImageKey == "wmp_empty", "removing artwork refreshes the same paused track");
     demo.Album = "Unmapped";
     presence.Update(prefs, true, demo, true, 1);
     Check(fake.Data?.Assets.LargeImageKey == "wmp_empty", "Discord artwork fallback");

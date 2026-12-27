@@ -89,7 +89,8 @@ internal partial class Shell
             Render();
         });
         var settings = Group(Setting("Show what I’m playing on Discord", share),
-            Setting("Discord application ID", ActionButton("Set application ID", DiscordDialog)));
+            Setting("Discord application ID", ActionButton("Set application ID", DiscordDialog)),
+            Setting("Album artwork", ActionButton("Manage artwork", () => DiscordArtwork())));
         var data = Group(Setting("Export data", ActionButton("Export CSV", ExportDialog), "Save track details, album tags and play counts to a CSV file.", 94));
         statusLabel = T(summary, 16, 400, Muted);
         statusLabel.TextWrapping = TextWrapping.Wrap;
@@ -100,7 +101,7 @@ internal partial class Shell
             Setting("WMPL Wrap history", H(ActionButton("Choose folder", ChooseArchive), Gap(10), ActionButton("Import history", () => { if (archive == "") ChooseArchive(); else RefreshLibrary(archive, false, ""); })), archive == "" ? "Select the data folder containing snapshots." : archive, 94),
             Setting("Local music", ActionButton("Add folder", ChooseMusic), "Add new tracks or rescan a folder after moving files.", 94),
             Setting("Relocated tracks", ActionButton("Review matches", ReviewLinks), "Undo or restore track matches.", 94)),
-            Space(14), statusLabel, Space(10), T($"{songs.Count:N0} tracks   ·   {songs.Sum(x => x.Plays):N0} lifetime plays   ·   {assets.AlbumArtMappings.Length} Discord artwork mappings", 17, 400, Muted), Space(30));
+            Space(14), statusLabel, Space(10), T($"{songs.Count:N0} tracks   ·   {songs.Sum(x => x.Plays):N0} lifetime plays", 17, 400, Muted), Space(30));
         var stack = V(T("Settings", 38, 700));
         if (songs.Count == 0)
             stack.Children.Add(sources);
@@ -118,11 +119,10 @@ internal partial class Shell
     void DiscordDialog() => Prompt("Discord application ID", "Application ID", Diagnostic ? "" : assets.ApplicationId, "Enter the numeric ID from Discord", "Save", text =>
     {
         presence.Dispose();
-        assets = assets with
-        {
-            ApplicationId = text
-        };
+        assets = assets.ForApplication(db, text);
         db.Put("discord", assets);
+        LoadAssets();
+        Share();
         Render();
     }, text => ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0);
     void ExportDialog() => Prompt("Export CSV", "File name", "Music library.csv", "Music library.csv", "Save as…", name =>
