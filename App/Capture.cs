@@ -243,7 +243,7 @@ internal partial class Shell
                         completedRip = null;
                         rip = null;
                         ripProgress = null;
-                        discMessage = "Connect an optical drive and insert an audio CD.";
+                        drive = discMessage = "";
                         Render();
                         Capture("NoDrive");
                         page = "Home";

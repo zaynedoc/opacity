@@ -7,7 +7,7 @@ internal partial class Shell
     Button ripButton = null!;
     DiscRip? rip;
     bool scanning, finalizing;
-    string drive = "", discMessage = "Insert an audio CD, then scan for tracks.";
+    string drive = "", discMessage = "";
     CancellationTokenSource? ripping;
     RipProgress? ripProgress;
     Action<RipProgress>? updateRip;
@@ -39,7 +39,7 @@ internal partial class Shell
             drive = drives.Contains(selected) ? selected : drives.Contains(drive) ? drive : drives.FirstOrDefault() ?? "";
             if (drive == "")
             {
-                discMessage = "Connect an optical drive and insert an audio CD.";
+                discMessage = "";
                 return;
             }
             var toc = await Task.Run(() =>
@@ -76,11 +76,15 @@ internal partial class Shell
         updateRip = null;
         if (rip != null)
             return ripProgress != null ? ProgressView(rip, ripProgress) : Editor(rip.Album, rip);
-        var message = Center(T(discMessage, 19, 400, Muted));
-        message.TextWrapping = TextWrapping.Wrap;
-        message.TextAlignment = TextAlignment.Center;
-        var panel = V(Center(T(scanning ? "Scanning…" : drive == "" ? "No optical drive found" : $"Drive {drive}", 28, 600)),
-            Space(12), message);
+        var panel = V(Center(T(scanning ? "Scanning…" : drive == "" ? "No optical drive found" : $"Drive {drive}", 28, 600)));
+        if (discMessage.Length > 0)
+        {
+            var message = Center(T(discMessage, 19, 400, Muted));
+            message.TextWrapping = TextWrapping.Wrap;
+            message.TextAlignment = TextAlignment.Center;
+            panel.Children.Add(Space(12));
+            panel.Children.Add(message);
+        }
         if (!scanning)
         {
             panel.Children.Add(Space(26));
