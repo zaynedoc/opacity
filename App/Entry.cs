@@ -108,6 +108,7 @@ internal partial class Shell : Window
         Closed += (_, _) =>
         {
             closing = true;
+            EndTransfer();
             LeaveCollection();
             locating?.Cancel();
             tick.Stop();

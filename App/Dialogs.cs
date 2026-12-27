@@ -41,6 +41,8 @@ internal partial class Shell
     }
     void Dialog(string title, UIElement content, double width = 438, TextBox? focus = null)
     {
+        EndTransfer();
+        if (copyResult != null) frame.Children.Remove(copyResult);
         Dismiss();
         header.IsHitTestVisible = host.IsHitTestVisible = false;
         var heading = Pair(T(title, width > 500 ? 28 : 26, 700), IconButton(21, "Close dialog", Dismiss, 36));

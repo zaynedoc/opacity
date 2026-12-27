@@ -6,12 +6,14 @@ internal sealed class Mix
     public bool Edited, Deleted;
     public long Recent;
     public List<string> Keys = new();
+    internal static string[] Unique(IEnumerable<string> existing, IEnumerable<string> incoming)
+    {
+        var seen = existing.ToHashSet();
+        return incoming.Where(seen.Add).ToArray();
+    }
     public void Append(IEnumerable<string> incoming, bool keep)
     {
-        var seen = Keys.ToHashSet();
-        foreach (var id in incoming)
-            if (keep || seen.Add(id))
-                Keys.Add(id);
+        Keys.AddRange(keep ? incoming : Unique(Keys, incoming));
         Edited = true;
     }
     public void Move(int from, int to)
@@ -21,6 +23,20 @@ internal sealed class Mix
         string id = Keys[from];
         Keys.RemoveAt(from);
         Keys.Insert(to, id);
+        Edited = true;
+    }
+    // Reorder by position, including repeated IDs, using the same insertion edge
+    // as the single-row indicator. Dropping onto the selection is a no-op.
+    internal void MoveSelected(RowSelection selected, int from, int to)
+    {
+        if (!selected.Contains(from) || selected.Count <= 1) { Move(from, to); return; }
+        if (to < 0 || to >= Keys.Count || selected.Contains(to)) return;
+        var indices = selected.Rows;
+        var block = indices.Select(i => Keys[i]).ToArray();
+        int insert = to + (from < to ? 1 : 0) - indices.Count(i => i < to);
+        int index = 0;
+        Keys.RemoveAll(_ => selected.Contains(index++));
+        Keys.InsertRange(insert, block);
         Edited = true;
     }
     public static List<Mix> Read(Library db)
@@ -114,7 +130,8 @@ internal partial class Shell
         var tracks = Entries(m);
         var small = BodyWidth < 1100;
         var top = Cols(small ? "118" : "188", "*");
-        Place(top, Center(Btn(Mosaic(m, small ? 100 : 160), () => CoverMenu(m), "Customize playlist", small ? 100 : 160)));
+        var cover = Center(Btn(Mosaic(m, small ? 100 : 160), () => CoverMenu(m), "Customize playlist", small ? 100 : 160));
+        Place(top, DragFrom(cover, () => new(tracks, [m])));
         var play = ActionButton("Play all", () => StartCollection(tracks, false, m), true);
         var random = ActionButton("Shuffle", () => StartCollection(tracks, true, m), id: 1);
         var add = ActionButton("Add songs", () => PickSongs(m));
@@ -122,10 +139,13 @@ internal partial class Shell
         play.IsEnabled = random.IsEnabled = tracks.Length > 0;
         var controls = H(play, Gap(10), random, Gap(10), add, Gap(18),
             Btn(T("Rename", 18), () => Rename(m)), Gap(9), IconButton(37, "Playlist options", () => CoverMenu(m)));
-        var intro = V(Pair(T(m.Name, small ? 26 : 36, 700), AvailabilityBadge(m.Name, tracks)), Space(7), T($"{tracks.Length} tracks   ·   {Len(tracks)}" + (m.Description == "" ? "" : "   ·   " + m.Description), 17, 400, Muted), Space(small ? 6 : 15), controls);
+        var title = DragFrom(T(m.Name, small ? 26 : 36, 700), () => new(tracks, [m]));
+        var intro = V(Pair(title, AvailabilityBadge(m.Name, tracks)), Space(7), T($"{tracks.Length} tracks   ·   {Len(tracks)}" + (m.Description == "" ? "" : "   ·   " + m.Description), 17, 400, Muted), Space(small ? 6 : 15), controls);
         intro.VerticalAlignment = VerticalAlignment.Center;
         Place(top, intro, 0, 1);
         var right = FillBelow(top, Table(tracks, false, false, true), small ? 12 : 26);
+        right.Background = Brushes.Transparent;
+        PlaylistTarget(right, m, false);
         view = FillBelow(TabBar(), SplitView(VisibleMixes.Select(x => (x.Name, x.Keys.Count)), m.Name, x => Navigate("Playlists", x), right), 28);
     }
     void CoverMenu(Mix m) => Menu(
@@ -184,23 +204,7 @@ internal partial class Shell
             return;
         PreserveOrderScroll(() => { m.Move(from, to); Save(m); });
     }
-    void Append(Mix m, Song[] tracks)
-    {
-        var seen = Entries(m).Select(s => s.Id).ToHashSet();
-        var unique = tracks.Where(s => seen.Add(s.Id)).ToArray();
-        void Add(Song[] set)
-        {
-            m.Append(set.Select(s => s.Id), true);
-            Save(m);
-        }
-        if (unique.Length == tracks.Length)
-        {
-            Add(tracks);
-            return;
-        }
-        Dialog("Already in playlist", V(T($"{tracks.Length - unique.Length} duplicate entries in {m.Name}", 18, 400, Muted), Space(28),
-            Right(H(ActionButton("Cancel", Dismiss), Gap(12), ActionButton("Skip duplicates", () => Add(unique)), Gap(12), ActionButton("Keep all", () => Add(tracks), true)))), 540);
-    }
+    void Append(Mix m, Song[] tracks) => CopyTo(new(tracks, []), [m]);
     partial void AddToList(Song[] items)
     {
         if (items.Length == 0)
@@ -248,10 +252,8 @@ internal partial class Shell
             {
                 var s = matches[i];
                 var row = Cols("45", "65", "*", "*", "76");
-                var tick = Box(null, Line, 5, 20, 20);
-                tick.BorderThickness = new Thickness(1);
-                tick.BorderBrush = BrushOf(Muted);
-                Place(row, tick);
+                var check = new Grid();
+                Place(row, check);
                 Place(row, Art(s.Cover, 46), 0, 1);
                 Place(row, Pad(T(s.Title, 19, 500), 0, 0, 12, 0), 0, 2);
                 Place(row, T(s.Artist, 17, 400, Muted), 0, 3);
@@ -262,8 +264,8 @@ internal partial class Shell
                 {
                     bool on = picked.Contains(s);
                     b.Background = on ? BrushOf(Selected) : Brushes.Transparent;
-                    tick.Background = on ? BrushOf(Accent) : Brushes.Transparent;
-                    tick.Child = on ? Glyph(48, Bg) : null;
+                    check.Children.Clear();
+                    Place(check, CheckMark(on));
                 }
                 b.Click += (_, _) => { if (!picked.Remove(s)) picked.Add(s); Update(); Label(); };
                 Update();

@@ -79,6 +79,7 @@ internal partial class Shell
         LoadLibrary();
         Configure();
         ConnectNavigation();
+        ConnectTransfers();
         Closing += (_, e) =>
         {
             if (e.Cancel) return;
@@ -122,6 +123,12 @@ internal partial class Shell
             if (e.Key == Key.Escape && Mouse.Captured is SongList list)
             {
                 list.CancelDrag();
+                EndTransfer();
+                e.Handled = true;
+                return;
+            }
+            if (SelectionKey(e))
+            {
                 e.Handled = true;
                 return;
             }
@@ -176,6 +183,8 @@ internal partial class Shell
     {
         listening = null;
         LeaveCollection();
+        EndTransfer();
+        selection = null;
         songs = db.Load();
         song = songs.FirstOrDefault(x => x.Id == song?.Id) ?? (active != null ? song : songs.Where(x => !x.Missing).MaxBy(x => x.Recent));
         ReloadLists();
@@ -205,6 +214,7 @@ internal partial class Shell
             forward.Clear();
         }
         LeaveCollection();
+        selection = null;
         page = target;
         detail = key;
         Render();
@@ -222,6 +232,7 @@ internal partial class Shell
             return;
         (dir < 0 ? forward : back).Push((page, detail));
         LeaveCollection();
+        selection = null;
         (page, detail) = dest;
         query = page == "Search" ? detail : "";
         search.Text = query;
@@ -257,6 +268,7 @@ internal partial class Shell
         updates.Clear();
         playerFrame.Children.RemoveAt(0);
         playerFrame.Children.Insert(0, Mini());
+        if (selectionBar != null) playerFrame.Children[0].Visibility = Visibility.Hidden;
         foreach (var line in Descendants<TrackLine>(playerFrame))
             line.Mark(song?.Id);
     }
@@ -264,6 +276,9 @@ internal partial class Shell
     {
         if (visit != null && (editing != null || page is not ("Album" or "Playlists") || (page == "Playlists" && CurrentMix == null)))
             LeaveCollection();
+        tableChoices = null;
+        selectionBar = null;
+        playlistScroll = null;
         playerFrame = null;
         updateRip = null;
         UpdateHeader();
@@ -294,6 +309,7 @@ internal partial class Shell
             var frame = playerFrame = Rows("96", "*");
             Place(frame, Mini());
             Place(frame, view, 1);
+            ShowSelectionBar();
             view.Margin = new Thickness(0, 34, 0, 0);
             view = frame;
         }

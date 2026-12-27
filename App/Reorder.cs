@@ -73,7 +73,7 @@ internal sealed partial class SongList
             if (node is Border { Name: "ReorderGrip" }) onGrip = true;
             if (node is Button button)
             {
-                if (button.Name == "RowOptions") return false;
+                if (button.Name is "RowOptions" or "RowSelect") return false;
                 onButton = !onGrip;
             }
             if (node is ListBoxItem row)

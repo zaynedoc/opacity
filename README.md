@@ -18,6 +18,14 @@ Version 0.5.2 for Windows x64. Open Opacity.exe to use the standalone player. Wi
 * Discord sharing starts off. Set an application ID or reuse Wrap's configuration. No music is uploaded. The client sends title, artist, artwork key, album and playback state to Discord only with sharing enabled.
 * Settings exports UTF-8 CSV. The optional WMPL_WRAP_DATA environment variable selects the default Wrap data folder. The application also checks the user's source/repos/media-player/Legacy-WMP-Logger/data folder on first setup.
 
+## Copy music to playlists
+
+Hover over a track to reveal a checkbox in place of its duration. Select tracks in an album, the Tracks tab, search results or a playlist. Shift-click a checkbox for a range, Ctrl-click a row to toggle it, or use Ctrl+A for all rows. Playlist names have the same control in place of their track count. Selections belong to one view at a time.
+
+Drag a checked row, the selection handle, a single track, an album cover or a playlist name. While holding the mouse button, pause over **Library** for a second, then **Playlists**. Hover over a playlist to open it, or release directly on its name. A drop on **New playlist** starts a new list. Escape cancels the drag. The original playlist and music files stay intact.
+
+For several destinations, use **Add to playlist** in the selection bar or drop on **Library** or the **Playlists** tab. Choose the destination playlists and confirm. Opacity preserves display order and offers **Skip duplicates** or **Keep all** when needed. Dragging the six-dot grip within the same playlist reorders its rows, including a checked group.
+
 ## Unavailable tracks
 
 Opening an album or playlist checks its file paths in the background. Opacity groups unavailable tracks in one notice. Dismiss it to keep listening. The count above the tracks reopens the notice. A new unavailable track can trigger a new notice during the same session. Play and Shuffle skip unavailable files without changing the saved order.

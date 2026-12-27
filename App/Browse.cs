@@ -30,11 +30,19 @@ internal sealed partial class SongList : ListBox
 }
 internal sealed class TrackLine(Song track, Button target, TextBlock title, TextBlock length) : Grid
 {
+    bool selected;
+    bool playing;
+    internal void Select(bool on)
+    {
+        selected = on;
+        target.Background = selected || playing ? BrushOf(Selected) : Brushes.Transparent;
+    }
     internal void Mark(string? current)
     {
         length.Text = track.Missing ? "Missing" : Shell.Clock(track.Seconds);
         length.Foreground = BrushOf(track.Missing ? WarningInk : Muted);
-        target.Background = current == track.Id ? BrushOf(Selected) : Brushes.Transparent;
+        playing = current == track.Id;
+        Select(selected);
         title.Foreground = BrushOf(current == track.Id ? Accent : Ink);
     }
 }
@@ -56,7 +64,7 @@ internal partial class Shell
         Place(g, second, 0, 1);
         return g;
     }
-    static FrameworkElement FillBelow(UIElement top, UIElement body, int gap = 22)
+    static Grid FillBelow(UIElement top, UIElement body, int gap = 22)
     {
         var g = Rows("a", "*");
         Place(g, Pad(top, 0, 0, 0, gap));
@@ -112,14 +120,16 @@ internal partial class Shell
     {
         var el = V(Art(s.Cover, width), Space(9), T(s.Album, 19, 500), Space(2), T(caption ?? s.AlbumArtist, 17, 400, Muted));
         el.Width = width;
-        return Center(Btn(el, () => Album(s), s.Album + " · " + s.AlbumArtist, width: width));
+        var tile = Center(Btn(el, () => Album(s), s.Album + " · " + s.AlbumArtist, width: width));
+        return HoverPage(DragFrom(tile, () => new(AlbumSongs(s.AlbumKey), [])), s.Album, () => Album(s));
     }
     FrameworkElement PlaylistTile(Mix mix, double width)
     {
         string caption = $"Playlist · {mix.Keys.Count} " + (mix.Keys.Count == 1 ? "track" : "tracks");
         var el = V(Mosaic(mix, width), Space(9), T(mix.Name, 19, 500), Space(2), T(caption, 17, 400, Muted));
         el.Width = width;
-        return Center(Btn(el, () => Navigate("Playlists", mix.Name), mix.Name + " · Playlist", width: width));
+        var tile = Center(Btn(el, () => Navigate("Playlists", mix.Name), mix.Name + " · Playlist", width: width));
+        return PlaylistTarget(DragFrom(tile, () => new(Entries(mix), [mix])), mix);
     }
     FrameworkElement Recents()
     {
@@ -161,11 +171,14 @@ internal partial class Shell
             var box = Pad(T(tab, 20, selected ? 650 : 500, selected ? Ink : Muted), 0, 8, 0, 9);
             box.BorderThickness = new Thickness(0, 0, 0, 3);
             box.BorderBrush = selected ? BrushOf(Accent) : Brushes.Transparent;
-            row.Children.Add(Btn(box, () => Navigate(tab), tab));
+            var button = Btn(box, () => Navigate(tab), tab);
+            row.Children.Add(HoverPage(button, tab, selected ? null : () => Navigate(tab),
+                tab == "Playlists" ? ChooseTargets : null));
             row.Children.Add(Gap(30));
         }
         if (page == "Playlists")
-            return Pair(row, ActionButton("New playlist", () => NewPlaylist([]), true));
+            return Pair(row, HoverPage(ActionButton("New playlist", () => NewPlaylist([]), true),
+                "New playlist", null, batch => NewPlaylist(batch.Tracks)));
         if (page != "Tracks" && page != "Albums")
             return row;
         var title = page == "Tracks" ? trackSort : albumSort;
@@ -243,6 +256,9 @@ internal partial class Shell
     {
         if (items.Length == 0)
             return Card(T("No tracks here yet", 18, 400, Muted));
+        Mix[] sources = playlist && CurrentMix is Mix source ? [source] : [];
+        var group = tableChoices = BindChoices(new Choices("track", items.Select(s => s.Id).ToArray(),
+            indices => new(indices.Select(i => items[i]).ToArray(), sources)));
         bool multidisc = album && items.Any(x => x.Disc > 1);
         Grid LineGrid() => album ? Cols(multidisc ? "88" : "60", "*", "*", "80", "50") : Cols(playlist ? "108" : "78", "1.18*", "*", "*", "80", "50");
         FrameworkElement Row(int i)
@@ -279,6 +295,8 @@ internal partial class Shell
             var line = new TrackLine(s, button, title, length);
             line.Mark(song?.Id);
             Place(line, button);
+            AddCheck(line, length, group, i, s.Title);
+            DragFrom(line, () => group.Take(i), group, i, playlist);
             var dots = IconButton(37, "Track options", () => TrackMenu(items, i, playlist));
             dots.Name = "RowOptions";
             dots.HorizontalAlignment = HorizontalAlignment.Right;
@@ -288,7 +306,16 @@ internal partial class Shell
             return line;
         }
         var list = new SongList(items.Length, Row);
-        if (playlist) list.EnableReorder((from, to) => MoveEntry(from, to));
+        if (playlist) list.EnableReorder((from, to) =>
+        {
+            if (CurrentMix is not Mix mix || (group.Selected.Contains(from) && group.Selected.Contains(to))) return;
+            PreserveOrderScroll(() =>
+            {
+                mix.MoveSelected(group.Selected, from, to);
+                selection = null;
+                Save(mix);
+            });
+        });
         if (!headers)
             return Card(list, 14);
         var labels = LineGrid();
@@ -310,14 +337,21 @@ internal partial class Shell
         var cover = Math.Min(434, Math.Floor(BodyWidth * .32) - 18);
         var play = ActionButton("Play album", () => StartCollection(items, false), true);
         var random = ActionButton("Shuffle", () => StartCollection(items, true), id: 1);
-        var add = ActionButton("Add to playlist", () => AddToList(items));
+        var add = ActionButton("Add to playlist", () =>
+        {
+            if (selection is Choices group) ChooseTargets(group.Collect(group.Selected.Rows));
+            else AddToList(items);
+        });
         play.Padding = random.Padding = add.Padding = new Thickness(8, 0, 8, 0);
         bool compact = cover < 370;
         var actions = compact ? Cols("*", "8", "*") : Cols("*", "8", "*", "8", "1.25*");
         Place(actions, play);
         Place(actions, random, 0, 2);
         if (!compact) Place(actions, add, 0, 4);
-        var side = V(AlbumArt(a, cover, 10), Space(20), T(a.Album, 38, 700), Space(6), LeftAligned(Btn(T(a.AlbumArtist, 23, 500), () => Navigate("Artists", a.AlbumArtist))), Space(12),
+        var art = DragFrom(AlbumArt(a, cover, 10), () => new(items, []));
+        art.Cursor = Cursors.Hand;
+        art.ToolTip = "Drag album to a playlist";
+        var side = V(art, Space(20), DragFrom(T(a.Album, 38, 700), () => new(items, [])), Space(6), LeftAligned(Btn(T(a.AlbumArtist, 23, 500), () => Navigate("Artists", a.AlbumArtist))), Space(12),
             T(string.Join("   ·   ", new[] { a.Year, a.Genre, $"{items.Length} tracks", Len(items) }.Where(x => x.Length > 0)), 17, 400, Muted), Space(22),
             compact ? V(actions, Space(8), add) : actions);
         var body = Cols((cover + 18).ToString(), "30", "*");
@@ -328,16 +362,35 @@ internal partial class Shell
     FrameworkElement SplitView(IEnumerable<(string name, int count)> entries, string selected, Action<string> choose, FrameworkElement right)
     {
         var left = V();
+        var lists = page == "Playlists" ? VisibleMixes.ToArray() : [];
+        var choices = lists.Length == 0 ? null : BindChoices(new Choices("playlist", lists.Select(m => m.Name).ToArray(), indices =>
+        {
+            var sources = indices.Select(i => lists[i]).ToArray();
+            return new(sources.SelectMany(Entries).ToArray(), sources);
+        }));
+        int index = 0;
         foreach (var (name, n) in entries)
         {
-            var b = Btn(Pad(Pair(T(name, 19, 500, name == selected ? Accent : Ink), T(n.ToString(), 16, 400, Muted)), 15, 0), () => choose(name), name, 56, surface: true);
+            var count = T(n.ToString(), 16, 400, Muted);
+            if (choices != null) { count.MinWidth = 29; count.TextAlignment = TextAlignment.Right; }
+            var b = Btn(Pad(Pair(T(name, 19, 500, name == selected ? Accent : Ink), count), 15, 0), () => choose(name), name, 56, surface: true);
             if (name == selected)
                 b.Background = BrushOf(Selected);
-            left.Children.Add(b);
+            if (choices != null)
+            {
+                int i = index++;
+                var line = new Grid();
+                Place(line, b);
+                AddCheck(line, count, choices, i, name, true);
+                left.Children.Add(PlaylistTarget(DragFrom(line, () => choices.Take(i), choices, i), lists[i]));
+            }
+            else left.Children.Add(HoverPage(b, name, name == selected ? null : () => choose(name)));
             left.Children.Add(Space(4));
         }
         var body = Cols(BodyWidth > 1100 ? "282" : "222", "32", "*");
-        Place(body, Card(Scroll(left), 12));
+        var scroll = (ScrollViewer)Scroll(left);
+        if (choices != null) playlistScroll = scroll;
+        Place(body, Card(scroll, 12));
         Place(body, right, 0, 2);
         return body;
     }

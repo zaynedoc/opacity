@@ -117,7 +117,7 @@ internal partial class Shell
         var prior = notified.GetValueOrDefault(current.Key);
         prior?.IntersectWith(ids);
         if (prior != null && ids.IsSubsetOf(prior)) return;
-        if (overlay != null)
+        if (overlay != null || carrying != null)
         {
             current.Deferred = true;
             return;

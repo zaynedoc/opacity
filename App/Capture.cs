@@ -166,6 +166,7 @@ internal partial class Shell
                             }
                         }
                     }
+                    if (songs.Count >= 3) PlaylistTransferChecks(log, Capture);
                     if (en.Length > 0)
                     {
                         var rows = AlbumSongs(en[0].AlbumKey);
