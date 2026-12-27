@@ -23,7 +23,7 @@ internal partial class Shell
         }, true))));
         Dialog("MusicBrainz IDs", body, 880);
     }
-    void ManualSearch(AlbumEdit album, string message = "Enter an artist, album, barcode or MusicBrainz release ID.")
+    void ManualSearch(AlbumEdit album, string message = "")
     {
         var artist = Field(album.Common["Album artist"]);
         var title = Field(album.Common["Album"]);
@@ -31,9 +31,10 @@ internal partial class Shell
         void Run() => SearchReleases(album, artist.Text.Trim(), title.Text.Trim(), code.Text.Trim());
         foreach (var box in new[] { artist, title, code })
             box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Run(); } };
-        Dialog("Search MusicBrainz", V(T(message, 18, 400, Muted), Space(48),
+        var fields = V(
             Across(Labeled("Artist", artist), Labeled("Album or release ID", title)), Space(24), Labeled("Barcode", code, "Enter a barcode"), Space(55),
-            Right(H(ActionButton("Cancel", Dismiss), Gap(12), ActionButton("Search", Run, true)))), 880, artist);
+            Right(H(ActionButton("Cancel", Dismiss), Gap(12), ActionButton("Search", Run, true))));
+        Dialog("Search MusicBrainz", message == "" ? fields : V(T(message, 18, 400, Muted), Space(48), fields), 880, artist);
     }
     void AutoSearch(AlbumEdit album)
     {
