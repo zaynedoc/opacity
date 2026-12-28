@@ -74,7 +74,7 @@ internal sealed class AlbumEdit(Song[] songs)
         }
         return result.ToArray();
     }
-    public void Apply(Edition edition)
+    public void ApplyAlbumDetails(Edition edition)
     {
         void Put(string key, string value)
         {
@@ -93,6 +93,10 @@ internal sealed class AlbumEdit(Song[] songs)
         Put("Release ID", edition.Id);
         Put("Release group ID", edition.Group);
         Put("Album artist ID", edition.ArtistId);
+    }
+    public void Apply(Edition edition)
+    {
+        ApplyAlbumDetails(edition);
         int matched = 0;
         foreach (var group in Rows.Where(x => x.Song.GroupRelease == "").GroupBy(x => Math.Max(1, x.Song.Disc)))
         {

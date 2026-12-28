@@ -9,7 +9,7 @@ internal record Edition(string Id, string Title, string Artist, string Date, str
     string Catalog, string Asin, string Group, string ArtistId, string Genre, string Format, string Count,
     string Variant, Recording[] Tracks, int MatchedDisc = 0);
 
-internal sealed class MusicBrainz(string root)
+internal sealed class MusicBrainz(string root, HttpClient? transport = null)
 {
     static readonly HttpClient client = new() { Timeout = TimeSpan.FromSeconds(18), MaxResponseContentBufferSize = 12 * 1024 * 1024 };
     static readonly SemaphoreSlim gate = new(1, 1);
@@ -18,10 +18,11 @@ internal sealed class MusicBrainz(string root)
     {
         client.DefaultRequestHeaders.UserAgent.ParseAdd("OpacityWrap/0.5.2 (https://github.com/zaynedoc/opacity)");
     }
-    async Task<string> Get(string url, bool art, CancellationToken token)
+    async Task<string> Get(string url, bool art, CancellationToken token, string? legacyUrl = null)
     {
         var folder = Directory.CreateDirectory(Path.Combine(root, "MusicBrainz")).FullName;
         var path = Path.Combine(folder, SourceRow.Hash(url) + (art ? ".jpg" : ".json"));
+        var fallback = legacyUrl == null ? null : Path.Combine(folder, SourceRow.Hash(legacyUrl) + ".json");
         await gate.WaitAsync(token);
         try
         {
@@ -35,14 +36,16 @@ internal sealed class MusicBrainz(string root)
                     if (wait > TimeSpan.Zero)
                         await Task.Delay(wait, token);
                     next = DateTime.UtcNow.AddMilliseconds(1100);
-                    using var response = await client.GetAsync(url, token);
-                    if ((int)response.StatusCode is 429 or 503 && attempt == 0)
+                    using var response = await (transport ?? client).GetAsync(url, token);
+                    if ((int)response.StatusCode is 429 or 503)
                     {
-                        var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(3);
-                        if (delay > TimeSpan.FromSeconds(12))
-                            response.EnsureSuccessStatusCode();
-                        next = DateTime.UtcNow.AddSeconds(Math.Max(2, delay.TotalSeconds));
-                        continue;
+                        var retry = response.Headers.RetryAfter;
+                        var delay = retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow) ?? TimeSpan.Zero;
+                        var seconds = Math.Max(2 << attempt, delay.TotalSeconds);
+                        next = DateTime.UtcNow.AddSeconds(Math.Min(seconds, 12));
+                        // Prefer usable cached metadata over making the user wait through an outage.
+                        if (attempt < 2 && seconds <= 12 && !File.Exists(path) && !File.Exists(fallback))
+                            continue;
                     }
                     response.EnsureSuccessStatusCode();
                     var bytes = await response.Content.ReadAsByteArrayAsync(token);
@@ -65,7 +68,12 @@ internal sealed class MusicBrainz(string root)
                     return path;
                 }
             }
-            catch (HttpRequestException) when (File.Exists(path)) { return path; }
+            catch (Exception e) when (!token.IsCancellationRequested && e is HttpRequestException or TaskCanceledException)
+            {
+                if (File.Exists(path)) return path;
+                if (File.Exists(fallback)) return fallback;
+                throw;
+            }
         }
         finally { gate.Release(); }
     }
@@ -99,12 +107,16 @@ internal sealed class MusicBrainz(string root)
             S(j, "disambiguation") is { Length: > 0 } v ? v : S(j, "status"), tracks.ToArray());
     }
     const string Api = "https://musicbrainz.org/ws/2/";
+    const string Details = "recordings+artist-credits+labels+release-groups+isrcs+genres";
     public async Task<Edition[]> Disc(string id, CancellationToken token)
     {
         try
         {
-            var path = await Get(Api + "discid/" + Uri.EscapeDataString(id) +
-                "?fmt=json&inc=artist-credits+labels+release-groups&cdstubs=no", false, token);
+            // A disc lookup supports release includes. Fetch tracks with the match so Use release
+            // does not depend on a second request. Older previews cached just the album summary.
+            var prefix = Api + "discid/" + Uri.EscapeDataString(id) + "?fmt=json&inc=";
+            var path = await Get(prefix + Details + "&cdstubs=no", false, token,
+                prefix + "artist-credits+labels+release-groups&cdstubs=no");
             using var doc = JsonDocument.Parse(await File.ReadAllBytesAsync(path, token));
             return A(doc.RootElement, "releases").Select(release =>
             {
@@ -117,7 +129,7 @@ internal sealed class MusicBrainz(string root)
     }
     public async Task<Edition> Lookup(string id, CancellationToken token)
     {
-        var path = await Get(Api + "release/" + Guid.Parse(id) + "?fmt=json&inc=recordings+artist-credits+labels+release-groups+isrcs+genres", false, token);
+        var path = await Get(Api + "release/" + Guid.Parse(id) + "?fmt=json&inc=" + Details, false, token);
         using var doc = JsonDocument.Parse(await File.ReadAllBytesAsync(path, token));
         return Parse(doc.RootElement);
     }

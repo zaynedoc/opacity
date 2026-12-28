@@ -53,7 +53,7 @@ WMPL increases are grouped by the date of the ending snapshot, following WMPL Wr
 ## Rip an audio CD
 
 1. Insert an audio CD and choose **Rip CD** beside Settings. Select the drive name to rescan or switch drives. The draft stays available as you browse until you rescan or exit.
-2. Choose **Auto search** to send the disc ID to MusicBrainz. Select a release to load its credits. **Search manually** accepts an artist, album, barcode or release ID. Review the matches, choose artwork and adjust the track selection before starting. Display titles stay in the local library.
+2. Choose **Auto search** to send the disc ID to MusicBrainz. The disc lookup requests track titles and credits together with the release. Select a release to apply them. If MusicBrainz is busy and only an older disc match is cached, **Use album details** fills album fields and leaves tracks unchanged. Check the titles before ripping, or retry later for track credits. **Search manually** accepts an artist, album, barcode or release ID. Review the matches, choose artwork and adjust the track selection before starting. Display titles stay in the local library.
 3. Choose **Start ripping**. The default is FLAC under Music / Album artist / Album. The folder picker changes the root. Opacity remembers the root and your choice of FLAC or WAV. If a folder exists, a numbered sibling keeps its contents intact.
 4. You can browse during extraction and reopen **Rip CD** for progress. **Stop ripping** discards the staged files and returns to the draft. On completion choose **View album** or **Done**. If library import fails after saving, add the saved folder from the player options.
 

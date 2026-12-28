@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Threading;
 namespace Opal;
 
@@ -55,7 +56,7 @@ internal partial class Shell
         else
             SearchReleases(album, c["Album artist"], c["Album"], "");
     }
-    async void Query<TResult>(AlbumEdit album, string description, Func<CancellationToken, Task<TResult>> request, Action<TResult> finish)
+    async void Query<TResult>(AlbumEdit album, string description, Func<CancellationToken, Task<TResult>> request, Action<TResult> finish, Action? albumOnly = null)
     {
         Dialog("MusicBrainz", V(T(description, 18, 400, Muted), Space(30), Right(ActionButton("Cancel", Dismiss))), 540);
         using var pending = new CancellationTokenSource();
@@ -73,10 +74,21 @@ internal partial class Shell
             if (pending.IsCancellationRequested || closing)
                 return;
             Dismiss();
-            var message = T(e is OperationCanceledException ? "The request timed out." : e.Message, 17, 400, Muted);
+            bool busy = e is HttpRequestException { StatusCode: System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.TooManyRequests };
+            string reason = busy ? "The service is busy. Try again in a few minutes." :
+                e is OperationCanceledException ? "The request timed out." : e.Message;
+            var actions = H(ActionButton("Close", Dismiss), Gap(12));
+            if (albumOnly != null && e is HttpRequestException or OperationCanceledException)
+            {
+                reason = "The CD matched, but MusicBrainz couldn't load the tracks. " + reason +
+                    " You can use the album details now and leave the track fields unchanged.";
+                actions.Children.Add(ActionButton("Use album details", () => { Dismiss(); albumOnly(); }));
+                actions.Children.Add(Gap(12));
+            }
+            actions.Children.Add(ActionButton("Retry", () => Query(album, description, request, finish, albumOnly), true));
+            var message = T(reason, 17, 400, Muted);
             message.TextWrapping = TextWrapping.Wrap;
-            Dialog("Lookup unavailable", V(message, Space(24), Right(H(ActionButton("Close", Dismiss), Gap(12),
-                ActionButton("Retry", () => Query(album, description, request, finish), true)))), 580);
+            Dialog("Lookup unavailable", V(message, Space(24), Right(actions)), 580);
         }
     }
     void FetchCover(AlbumEdit album)
@@ -207,7 +219,13 @@ internal partial class Shell
                 Apply(pick);
             }
             else
-                Query(album, "Loading tracks and credits…", ct => musicBrainz.Lookup(pick.Id, ct), Apply);
+                Query(album, "Loading tracks and credits…", ct => musicBrainz.Lookup(pick.Id, ct), Apply,
+                    album == rip?.Album && pick.MatchedDisc > 0 ? () =>
+                    {
+                        album.ApplyAlbumDetails(pick);
+                        album.Notice = "Album details only. Check track titles before ripping.";
+                        Render();
+                    } : null);
         }
         Dialog("MusicBrainz releases", V(form, Space(22), Rule(), Space(18), Pair(T(results.Length == 1 ? "1 release" : results.Length + " releases", 22, 600), country),
             Space(17), list, Space(12), Rule(), Space(18),
