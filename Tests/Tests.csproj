@@ -4,11 +4,11 @@
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <DefineConstants Condition="'$(OS)' == 'Windows_NT'">$(DefineConstants);WMPL</DefineConstants>
+    <DefineConstants Condition="'$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' != 'linux-x64'">$(DefineConstants);WMPL</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Services/Opacity.Services.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
-    <Compile Include="../App/Windows/WmplReader.cs" Link="Windows/WmplReader.cs" Condition="'$(OS)' == 'Windows_NT'" />
+    <Compile Include="../App/Windows/WmplReader.cs" Link="Windows/WmplReader.cs" Condition="'$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' != 'linux-x64'" />
   </ItemGroup>
 </Project>

@@ -60,6 +60,7 @@ internal sealed class Mix
             if (!item.Edited && !item.Deleted)
                 item.Keys = keys.ToList();
         }
+        foreach (var mix in result) mix.Cover = db.LocalAsset(mix.Cover);
         return result;
     }
 }

@@ -166,7 +166,9 @@ internal sealed partial class Library
             {
                 if (!items.TryGetValue(r.GetString(0), out var track)) return;
                 track.Path = r.IsDBNull(1) ? "" : r.GetString(1);
-                if (track.Path == "") track.Missing = true;
+                track.Cover = LocalAsset(track.Cover);
+                // Availability.Missing probes the filesystem off the UI thread.
+                track.Missing = track.Path == "";
             });
         Song.GroupExtensions(items.Values);
         return items.Values.ToList();

@@ -21,7 +21,7 @@ internal sealed record ProfilePaths(string Data, string Cache, string State)
         }
         string Base(string key, string fallback) =>
             Path.Combine(env(key) is string value && Path.IsPathFullyQualified(value)
-                ? value : Path.Combine(home, fallback), "opacity");
+                ? value : Path.Combine(home, fallback.Replace('/', Path.DirectorySeparatorChar)), "opacity");
         return new(Base("XDG_DATA_HOME", ".local/share"), Base("XDG_CACHE_HOME", ".cache"),
             Base("XDG_STATE_HOME", ".local/state"));
     }
