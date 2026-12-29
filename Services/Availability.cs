@@ -12,10 +12,10 @@ internal static class Availability
         {
             return await Task.Run(() =>
             {
-                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var missing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var offline = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var checkedRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var seen = new HashSet<string>(TrackPath.Comparer);
+                var missing = new HashSet<string>(TrackPath.Comparer);
+                var offline = new HashSet<string>(TrackPath.Comparer);
+                var checkedRoots = new HashSet<string>(TrackPath.Comparer);
                 foreach (var track in tracks)
                 {
                     token.ThrowIfCancellationRequested();

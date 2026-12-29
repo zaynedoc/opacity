@@ -4,16 +4,23 @@ namespace Opal;
 internal sealed partial class Library
 {
     public readonly string Root;
+    readonly bool portable;
     readonly Action<ImportData, Action<string>>? liveReader;
     static readonly JsonSerializerOptions Options = new() { IncludeFields = true, IgnoreReadOnlyProperties = true };
-    public Library(string root, Action<ImportData, Action<string>>? liveReader = null)
+    public Library(string root, Action<ImportData, Action<string>>? liveReader = null, bool? portable = null)
     {
         this.liveReader = liveReader;
+        this.portable = portable ?? !OperatingSystem.IsWindows();
         Directory.CreateDirectory(root);
         Root = root;
         using var db = Open();
-        Exec(db, """
-            PRAGMA journal_mode=WAL;
+        long version = Number(db, "PRAGMA user_version");
+        if (version == (this.portable ? 2 : 1)) return;
+        if (version != 0 || Number(db, "SELECT count(*) FROM sqlite_master") != 0)
+            throw new InvalidDataException($"Unsupported profile version {version}. Use a separate profile copy.");
+        Exec(db, "PRAGMA journal_mode=WAL;");
+        using var tx = db.BeginTransaction();
+        Execute(db, tx, """
             CREATE TABLE IF NOT EXISTS songs(id TEXT PRIMARY KEY,data TEXT,source TEXT,tags TEXT);
             CREATE TABLE IF NOT EXISTS history(id TEXT,utc INTEGER,plays INTEGER,PRIMARY KEY(id,utc));
             CREATE TABLE IF NOT EXISTS moves(old TEXT PRIMARY KEY,new TEXT,accepted INTEGER);
@@ -22,6 +29,26 @@ internal sealed partial class Library
             CREATE INDEX IF NOT EXISTS pertrack ON events(id);
             PRAGMA user_version=1;
             """);
+        if (this.portable) Execute(db, tx, LocationsSchema);
+        tx.Commit();
+    }
+    const string LocationsSchema = """
+        CREATE TABLE locations(id TEXT PRIMARY KEY, platform TEXT NOT NULL, original TEXT NOT NULL, path TEXT UNIQUE);
+        PRAGMA user_version=2;
+        """;
+    static long Number(SqliteConnection db, string sql)
+    {
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = sql;
+        return (long)cmd.ExecuteScalar()!;
+    }
+    static void Execute(SqliteConnection db, SqliteTransaction tx, string sql, params object[] values)
+    {
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = sql;
+        for (int i = 0; i < values.Length; i++) cmd.Parameters.AddWithValue("$" + i, values[i]);
+        cmd.ExecuteNonQuery();
     }
     SqliteConnection Open()
     {
@@ -134,6 +161,13 @@ internal sealed partial class Library
             if (f.TryGetValue("Date", out var date))
                 song.Year = date.Length >= 4 ? date[..4] : "";
         }
+        if (portable)
+            Query(db, "SELECT id,path FROM locations", r =>
+            {
+                if (!items.TryGetValue(r.GetString(0), out var track)) return;
+                track.Path = r.IsDBNull(1) ? "" : r.GetString(1);
+                if (track.Path == "") track.Missing = true;
+            });
         Song.GroupExtensions(items.Values);
         return items.Values.ToList();
     }
@@ -149,7 +183,16 @@ internal sealed partial class Library
             liveReader(data, progress);
         }
         if (folder.Length > 0)
-            data.ReadFolder(folder);
+        {
+            var locations = new Dictionary<string, string>(TrackPath.Comparer);
+            if (portable)
+            {
+                using var lookup = Open();
+                Query(lookup, "SELECT path,id FROM locations WHERE path IS NOT NULL",
+                    r => locations.Add(r.GetString(0), r.GetString(1)));
+            }
+            data.ReadFolder(Path.GetFullPath(folder), locations);
+        }
         var tracks = data.Scan(Root, progress).ToArray();
         if (tracks.Length == 0)
             throw new InvalidDataException("No songs found.");
@@ -195,7 +238,7 @@ internal sealed partial class Library
                 s.Title = display;
             var k = s.Original + "|" + s.Album + "|" + s.AlbumArtist + "|" + s.Number + "|" + s.Disc;
             var matched = candidates[k].Where(p => Math.Abs(p.Seconds - s.Seconds) < .05 && p.Artist == s.Artist && s.Seconds > 0).ToArray();
-            if (matched.Length == 1 && tracks.Count(x => x.Original == s.Original && x.Album == s.Album && x.AlbumArtist == s.AlbumArtist && x.Number == s.Number && x.Disc == s.Disc) == 1)
+            if (!portable && matched.Length == 1 && tracks.Count(x => x.Original == s.Original && x.Album == s.Album && x.AlbumArtist == s.AlbumArtist && x.Number == s.Number && x.Disc == s.Disc) == 1)
             {
                 var old = matched[0];
                 data.Moves.Add((old.Id, s.Id));
@@ -206,15 +249,7 @@ internal sealed partial class Library
         progress("Saving library…");
         using var db = Open();
         using var tx = db.BeginTransaction();
-        void Run(string sql, params object[] args)
-        {
-            using var c = db.CreateCommand();
-            c.Transaction = tx;
-            c.CommandText = sql;
-            for (int i = 0; i < args.Length; i++)
-                c.Parameters.AddWithValue("$" + i, args[i]);
-            c.ExecuteNonQuery();
-        }
+        void Run(string sql, params object[] args) => Execute(db, tx, sql, args);
         using var history = db.CreateCommand();
         history.Transaction = tx;
         history.CommandText = "INSERT OR IGNORE INTO history VALUES($id,$utc,$count)";
@@ -248,6 +283,9 @@ internal sealed partial class Library
         }
         foreach (var s in tracks)
         {
+            if (portable)
+                Run("INSERT INTO locations VALUES($0,$1,$2,$2) ON CONFLICT(id) DO NOTHING",
+                    s.Id, s.Path.StartsWith('/') ? "linux" : "windows", s.Path);
             sources[s.Id] = s.Path;
             if (s.Recent == 0 || data.Latest[s.Id].Tags.Count == 0)
                 s.Recent = Math.Max(s.Recent, recent.GetValueOrDefault(s.Id));
@@ -264,7 +302,7 @@ internal sealed partial class Library
         foreach (var move in data.Moves)
             Run("INSERT OR IGNORE INTO moves VALUES($0,$1,1)", move.Old, move.New);
         foreach (var s in prior)
-            sources[s.Id] = s.Path;
+            if (!portable || s.Path != "") sources[s.Id] = s.Path;
         Run("INSERT OR REPLACE INTO settings VALUES('paths',$0)", JsonSerializer.Serialize(sources));
         if (live)
             Run("INSERT OR REPLACE INTO settings VALUES('wmpLists',$0)", JsonSerializer.Serialize(data.Playlists));

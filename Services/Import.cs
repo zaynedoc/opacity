@@ -4,8 +4,8 @@ namespace Opal;
 
 internal sealed record SourceRow(string SourceUrl, string Title, string Artist, string Album, string Duration, long PlayCount, string AlbumArtUrl = "")
 {
-    public string Key => Hash(SourceUrl.Trim().ToUpperInvariant());
-    public string Signature => string.Join("\u001f", Path.GetFileName(SourceUrl), Title.Trim(), Artist.Trim(), Album.Trim(), Duration).ToUpperInvariant();
+    public string Key => TrackPath.Key(SourceUrl);
+    public string Signature => string.Join("\u001f", TrackPath.Name(SourceUrl), Title.Trim(), Artist.Trim(), Album.Trim(), Duration).ToUpperInvariant();
     public Dictionary<string, string> Tags { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }
@@ -75,12 +75,12 @@ internal sealed class ImportData
                 yield return path;
         }
     }
-    public void ReadFolder(string folder)
+    public void ReadFolder(string folder, IReadOnlyDictionary<string, string>? locations = null)
     {
         foreach (var path in AudioFiles(folder, default))
         {
             var row = new SourceRow(path, "", "", "", "", 0);
-            Latest.TryAdd(row.Key, row);
+            Latest.TryAdd(locations?.GetValueOrDefault(path) ?? row.Key, row);
         }
         if (Latest.Count == 0)
             throw new InvalidDataException("No supported audio files found.");

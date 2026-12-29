@@ -41,7 +41,7 @@ internal sealed partial class Library
         if (wanted.Count == 0) return [];
         foreach (var path in ImportData.AudioFiles(folder, token))
         {
-            var id = SourceRow.Hash(path.Trim().ToUpperInvariant());
+            var id = TrackPath.Key(path);
             if (known.Contains(id) || ReadCandidate(path) is not Song candidate) continue;
             foreach (var source in wanted[Identity(candidate)])
                 if (Matches(source, candidate))
@@ -89,6 +89,9 @@ internal sealed partial class Library
                 INSERT INTO moves VALUES($old,$new,1);
                 """;
             cmd.ExecuteNonQuery();
+            if (portable)
+                Execute(db, tx, "INSERT INTO locations VALUES($0,$1,$2,$2)", to.Id,
+                    to.Path.StartsWith('/') ? "linux" : "windows", to.Path);
             paths[from.Id] = from.Path;
             paths[to.Id] = to.Path;
         }

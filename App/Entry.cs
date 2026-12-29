@@ -18,8 +18,7 @@ namespace Opal;
 
 internal static class Program
 {
-    public static readonly string Root = Environment.GetEnvironmentVariable("OPACITY_PROFILE") ??
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Opacity");
+    public static readonly string Root = ProfilePaths.Current().Data;
     [STAThread]
     public static int Main(string[] args)
     {
