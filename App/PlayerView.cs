@@ -186,11 +186,17 @@ internal partial class Shell
         int d = big ? (BodyWidth < 1050 ? 16 : 29) : 11;
         return Center(H(mix, Gap(d), prev, Gap(d), toggle, Gap(d), next, Gap(d), loop));
     }
-    ContextMenu PlaybackMenu(Button anchor) => BuildMenu(anchor,
+    ContextMenu PlaybackMenu(Button anchor)
+    {
+        var menu = BuildMenu(anchor,
+            ("Add to playlist…", () => { if (song is { } current) AddToList([current]); }),
             ("Add music folder…", ChooseMusic),
             ("Return home", () => Navigate("Home")),
             ("Clear upcoming tracks", () => { queue.Clear(); ChangeQueue(); }),
             ("Reset volume to 35%", () => { player.Volume = .35; db.Put("volume", .35); player.IsMuted = false; RefreshPlayer(); }));
+        ((MenuItem)menu.Items[0]).IsEnabled = song != null;
+        return menu;
+    }
     StackPanel Volume()
     {
         var options = IconButton(22, "Playback options", () => PlaybackMenu(Invoker!).IsOpen = true);

@@ -5,7 +5,7 @@ Version 0.5.2 for Windows x64. Open Opacity.exe to use the standalone player. Wi
 ## Start listening
 
 * Choose **Settings → Library sources**. Add a music folder, select a Wrap data folder containing snapshots, or use **Refresh now** to import WMPL and any selected archive. Import reads tags without editing music or the old archive. Refresh is manual.
-* Open **Library** to browse albums, tracks, artists, genres and playlists. Search includes display titles, originals and credits. The track menu has playback and playlist actions. Click the mini player title or cover to open Now Playing.
+* Open **Library** to browse albums, tracks, artists, genres and playlists. Search includes display titles, originals and credits. The track menu has playback and playlist actions. Use **Playback options → Add to playlist** beside the volume control to add the current song. Click the mini player title or cover to open Now Playing.
 * Space toggles playback. Ctrl+F focuses search. Home returns to rankings. Escape closes a dialog or goes back. Use the Up next button to view the queue. Drag the six dots beside a track to reorder it, or use Move up and Move down in the track menu. Hold near a list edge to scroll and press Escape to cancel a drag. Playlists use the same controls.
 * In a playlist, **Shuffle** starts a randomized copy of the available tracks. **Play all** starts at the top in saved order. Both keep duplicate entries and leave the playlist unchanged.
 * **Repeat list** loops the current album, playlist or queue from its first track, even when you start partway through. It keeps the current shuffle order and queue edits. Turn it off to stop after the last track.

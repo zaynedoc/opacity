@@ -248,7 +248,7 @@ internal partial class Shell
         menu.Measure(new Size(500, 500));
         menu.Arrange(new Rect(menu.DesiredSize));
         menu.UpdateLayout();
-        Check(Descendants<MenuItem>(menu).Count() == 4 && Descendants<TextBlock>(menu).Any(),
+        Check(Descendants<MenuItem>(menu).Count() == 5 && Descendants<TextBlock>(menu).Any(),
             "popup items use the custom template");
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(menu.ActualWidth), (int)Math.Ceiling(menu.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(menu);
@@ -257,8 +257,15 @@ internal partial class Shell
         using (var stream = File.Create(Path.Combine(Program.Root, "Menu.png")))
             png.Save(stream);
 
+        var addCurrent = (MenuItem)menu.Items[0];
+        Check(addCurrent.IsEnabled == (song != null), "current song playlist action availability");
         if (songs.Count == 0)
             return;
+        var currentSong = song!;
+        addCurrent.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Check(overlay != null && Descendants<TextBlock>(overlay).Any(t => t.Text == currentSong.Title),
+            "player options opens playlist picker for current song");
+        Dismiss();
         var album = songs.GroupBy(s => s.AlbumKey).MaxBy(g => g.Count())!;
         Navigate("Album", album.Key);
         UpdateLayout();
