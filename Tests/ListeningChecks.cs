@@ -43,6 +43,27 @@ internal static class ListeningChecks
             ListeningLog.Rank(slice, "Albums", true).Single().Seconds == 270, "listens and weighted time rankings");
         check(ListeningLog.Scope(all, "Tracks/" + moved.Key).Sum(e => e.Count) == 12 &&
             ListeningLog.Rank(all, "History", false).Sum(e => e.Count) == 6, "track details and undated exclusion");
+        var custom = ListeningRange.Custom("2024-02-28", "2024-02-29", day)!;
+        check(custom.From == day.AddDays(-1) && custom.Until == day.AddDays(1) &&
+            all.Where(e => custom.Contains(e.At)).Sum(e => e.Count) == 5 &&
+            ListeningRange.Custom("1899-01-01", "2024-02-29", day) == null &&
+            ListeningRange.Custom("2024-02-28", "2024-02-27", day) == null &&
+            ListeningRange.Custom("2024-02-28", "2024-03-01", day) == null &&
+            ListeningRange.Custom("2023-02-29", "2024-02-29", day) == null, "inclusive custom dates and invalid ranges");
+        var activity = ListeningActivity.Build(all, today, false);
+        check(activity.Unit == "Report hour" && activity.Bins.Length == 24 &&
+            activity.Bins[0].Value == 4 && activity.Bins.Skip(1).All(b => b.Value == 0) &&
+            ListeningActivity.Build(all, today, true).Bins.Sum(b => b.Value) == 270,
+            "intervals assigned to report hour and weighted once");
+        foreach (var range in new[] { custom, ListeningRange.At("Year", day), ListeningRange.Lifetime,
+            ListeningRange.Custom("1900-02-15", "2024-02-29", day)!, ListeningRange.Custom("2023-12-15", "2024-02-29", day)! })
+        {
+            var bins = ListeningActivity.Build(all, range, false).Bins;
+            check(bins.Length is > 0 and <= 31 && bins.Sum(b => b.Value) ==
+                all.Where(e => e.At.HasValue && range.Contains(e.At)).Sum(e => e.Count) &&
+                bins.All(b => b.Range.From >= range.From && b.Range.Until <= range.Until &&
+                    b.Range.Until > b.Range.From), "bounded chart with no undated activity " + range.Caption);
+        }
         db.Link(old.Key, false);
         var separate = db.Load().ToArray();
         check(db.ReadListening(separate).Entries.Any(e => e.Track.Id == old.Key && e.At != null), "undoing a move restores original events");

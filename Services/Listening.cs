@@ -19,6 +19,15 @@ internal sealed record ListeningRange(string Mode, DateTime From, DateTime Until
             _ => Lifetime
         };
     }
+    public static ListeningRange? Custom(string? from, string? through, DateTime today)
+    {
+        static bool Parse(string? text, out DateTime date) => DateTime.TryParseExact(text?.Trim(),
+            "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+        return Parse(from, out var first) && Parse(through, out var last) &&
+            first.Year >= 1900 && first <= last && last <= today.Date
+            ? new("Custom", first, last.AddDays(1)) : null;
+    }
+
     public ListeningRange Shift(int direction) => Mode switch
     {
         "All time" => this,
