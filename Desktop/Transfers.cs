@@ -12,7 +12,7 @@ internal sealed partial class MainWindow
     }
 
     sealed record Site(string Label, Action? Open = null, Func<Batch>? Take = null, Mix? Target = null,
-        Choices? Group = null, int Index = -1, Mix? Order = null, bool Picker = false);
+        Choices? Group = null, int Index = -1, Mix? Order = null, bool Picker = false, int? QueueVersion = null, bool Create = false);
     Choices? selection, trackChoices;
     Site? pressed, hover;
     Batch? carrying;
@@ -55,7 +55,10 @@ internal sealed partial class MainWindow
     void MarkRow(ListBoxItem row, Choices choices, int index)
     {
         bool selected = selection == choices && choices.Selected.Contains(index);
+        row.Classes.Set("choosing", selection == choices);
         row.Classes.Set("picked", selected);
+        if (row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(c => c.Classes.Contains("selectTrack")) is { } mark)
+            mark.IsChecked = selected;
         AutomationProperties.SetItemStatus(row, selected ? "Selected" : "");
     }
 
@@ -179,7 +182,8 @@ internal sealed partial class MainWindow
 
     Control? SiteAt(Point point) => Parents(Frame.InputHitTest(point) as Visual)
         .FirstOrDefault(c => c.IsEffectivelyEnabled && c.Tag is Site s &&
-            (s.Label.Length > 0 || s.Order != null && s.Order == pressed?.Order));
+            (s.Label.Length > 0 || s.Order != null && s.Order == pressed?.Order ||
+             s.QueueVersion != null && s.QueueVersion == pressed?.QueueVersion));
 
     void TrackDrag(Point point, long now, bool scroll = false)
     {
@@ -197,8 +201,9 @@ internal sealed partial class MainWindow
         var control = SiteAt(point);
         var site = control?.Tag as Site;
         if (!ReferenceEquals(hover, site)) { hover = site; opened = false; hoverStart = now; }
-        bool reorder = site?.Order != null && site.Order == pressed?.Order;
-        bool accept = site?.Picker == true || (site?.Target != null && batch.Allows(site.Target));
+        bool reorder = site?.Order != null && site.Order == pressed?.Order ||
+            site?.QueueVersion != null && site.QueueVersion == pressed?.QueueVersion;
+        bool accept = site?.Picker == true || site?.Create == true || (site?.Target != null && batch.Allows(site.Target));
         bool open = site?.Open != null && !opened && (site.Target == null || site.Target != activeMix);
         DragOutline.IsVisible = accept || open || reorder;
         DwellMark.IsVisible = open;
@@ -228,8 +233,13 @@ internal sealed partial class MainWindow
         var batch = carrying;
         EndDrag();
         if (batch == null || target == null) return;
-        if (target.Order is Mix mix && source?.Order == mix)
+        if (target.QueueVersion == player.Revision && source?.QueueVersion == player.Revision)
+        {
+            if (target.Index != source.Index) Run(() => player.Move(source.Index, target.Index - source.Index));
+        }
+        else if (target.Order is Mix mix && source?.Order == mix)
             MoveEntries(mix, source.Group!.Selected, source.Index, target.Index);
+        else if (target.Create) SaveList(batch.Tracks);
         else if (target.Picker) ChooseTargets(batch);
         else if (target.Target is Mix destination && batch.Allows(destination)) CopyTo(batch, [destination]);
     }

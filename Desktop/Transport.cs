@@ -49,6 +49,7 @@ internal sealed partial class MainWindow
             showing = current;
             Mini.IsVisible = selection == null;
             MiniCover.Content = Cover(current?.Cover, 52);
+            AutomationProperties.SetName(Current, current == null ? "Set up library" : $"Now playing · {current.Title} · {current.Artist}");
             MiniTitle.Text = current?.Title;
             MiniArtist.Text = current?.Artist;
             if (selection == null && activeRows?.ItemsSource is Slot[] rows && current != null)
@@ -89,6 +90,8 @@ internal sealed partial class MainWindow
         var pause = Geometry.Parse("M0 0H5V16H0Z M9 0H14V16H9Z");
         Watch(large, () =>
         {
+            if (symbol.Data != (player.Playing ? pause : play))
+                AutomationProperties.SetName(toggle, player.Playing ? "Pause" : "Play");
             symbol.Data = player.Playing ? pause : play;
             shuffle.Opacity = player.Shuffled ? 1 : .45;
             repeat.Opacity = player.Repeat ? 1 : .45;
@@ -239,21 +242,31 @@ internal sealed partial class MainWindow
             panel.Put(Label("Your queue is empty.", 15, false, "sub"), 0, 1).HorizontalAlignment = HorizontalAlignment.Center;
         else
         {
+            int version = player.Revision;
             var list = Rows(player.Upcoming.Select((song, index) => new Slot(song, index)).ToArray(), slot =>
             {
-                var row = GridOf("58,*,54,36");
-                row.Put(Cover(slot.Track.Cover, 45));
-                row.Put(Stack(2, Label(slot.Track.Title), Label(slot.Track.Artist, 13, false, "sub")), 1).VerticalAlignment = VerticalAlignment.Center;
-                row.Put(Label(Time(slot.Track.Seconds), 13, false, "sub"), 2);
+                var row = GridOf("22,58,*,54,36");
+                row.Tag = new Site("", Take: () => new([slot.Track], []), Index: slot.Index, QueueVersion: version);
+                row.Background = Brushes.Transparent;
+                row.Put(Label("⠿", 15, false, "sub"));
+                row.Put(Cover(slot.Track.Cover, 45), 1);
+                row.Put(Stack(2, Label(slot.Track.Title), Label(slot.Track.Artist, 13, false, "sub")), 2).VerticalAlignment = VerticalAlignment.Center;
+                row.Put(Label(Time(slot.Track.Seconds), 13, false, "sub"), 3);
                 int i = slot.Index;
                 Button dots = null!;
+                void QueueAction(Action change)
+                {
+                    if (player.Revision == version) Run(change);
+                    else Notify("The queue changed. Select the track again.");
+                }
                 dots = ButtonOf(Icon(37, 17), () => Menu(dots,
-                    ("Play now", () => Run(() => player.Jump(i))),
-                    ("Move up", () => Run(() => player.Move(i, -1))),
-                    ("Move down", () => Run(() => player.Move(i, 1))),
-                    ("Remove", () => Run(() => player.Move(i, 0)))), "icon", "Queue options");
+                    ("Play now", () => QueueAction(() => player.Jump(i))),
+                    ("Add to playlist…", () => ChooseTargets(new([slot.Track], []))),
+                    ("Move up", () => QueueAction(() => player.Move(i, -1))),
+                    ("Move down", () => QueueAction(() => player.Move(i, 1))),
+                    ("Remove", () => QueueAction(() => player.Move(i, 0)))), "icon", "Queue options");
                 dots.Opacity = .55;
-                row.Put(dots, 3);
+                row.Put(dots, 4);
                 return row;
             }, index => Run(() => player.Jump(index)));
             list.Classes.Add("queue");

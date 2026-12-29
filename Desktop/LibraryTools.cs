@@ -4,6 +4,76 @@ namespace Opacity.Desktop;
 
 internal sealed partial class MainWindow
 {
+    int wheelSpeed;
+
+    void ScrollWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (wheelSpeed == 100 || e.Delta.Y == 0 || e.KeyModifiers != KeyModifiers.None) return;
+        foreach (var pane in Parents(e.Source as Visual).OfType<ScrollViewer>())
+        {
+            double limit = pane.Extent.Height - pane.Viewport.Height;
+            if (limit <= 0 || pane.VerticalScrollBarVisibility == Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled) continue;
+            var y = Math.Clamp(pane.Offset.Y - e.Delta.Y * 48 * wheelSpeed / 100, 0, limit);
+            if (y == pane.Offset.Y) continue;
+            pane.Offset = new(pane.Offset.X, y);
+            e.Handled = true;
+            break;
+        }
+    }
+
+    Control WheelControls()
+    {
+        var label = Label(wheelSpeed + "%");
+        Button less = null!, more = null!;
+        less = ButtonOf("−", () => Change(wheelSpeed - 10), "outline", "Scroll slower");
+        more = ButtonOf("+", () => Change(wheelSpeed + 10), "outline", "Scroll faster");
+        void Change(int value) => Run(() =>
+        {
+            var speed = Math.Clamp(value, 50, 200);
+            db.Put("scrollSpeed", speed);
+            wheelSpeed = speed;
+            label.Text = speed + "%";
+            Update();
+        });
+        void Update()
+        {
+            less.IsEnabled = wheelSpeed > 50;
+            more.IsEnabled = wheelSpeed < 200;
+        }
+        Update();
+        return Line(9, less, label, more, ButtonOf("Reset", () => Change(120), "outline", "Reset scroll speed"));
+    }
+
+    CancellationTokenSource? visit;
+    readonly Dictionary<Page, HashSet<string>> notified = [];
+
+    async Task CheckCollection(Song[] tracks)
+    {
+        using var request = new CancellationTokenSource();
+        visit = request;
+        await Task.Yield();
+        try
+        {
+            var missing = await Availability.Missing(tracks, request.Token);
+            if (visit != request || request.IsCancellationRequested || closed || busy) return;
+            bool changed = false;
+            foreach (var s in tracks)
+            {
+                bool offline = missing.Contains(s.Path);
+                if (offline != s.Missing) { s.Missing = offline; changed = true; }
+            }
+            if (changed && carrying == null && selection == null) { ShowPage(); return; }
+            var ids = tracks.Where(t => t.Missing).Select(t => t.Id).ToHashSet();
+            if (ids.Count == 0) { notified.Remove(page); return; }
+            if (carrying != null || Overlay.IsVisible || Program.Capture != null) return;
+            if (!notified.TryGetValue(page, out var prior) || !ids.IsSubsetOf(prior)) MissingDialog(tracks);
+            notified[page] = ids;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) { if (!closed) Notify(ex.Message); }
+        finally { if (visit == request) visit = null; }
+    }
+
     void Shortcuts() => Dialog("Keyboard shortcuts", Stack(12,
         Pair(Label("Search library"), Label("Ctrl + F")),
         Pair(Label("Recent searches in empty search box"), Label("Down")),

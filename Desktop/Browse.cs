@@ -13,7 +13,8 @@ internal sealed partial class MainWindow
     {
         var list = new ListBox
         {
-            ItemsSource = items, ItemTemplate = new FuncDataTemplate<T>((row, _) => make(row)),
+            // During recycling Avalonia can clear Content before detaching the old template.
+            ItemsSource = items, ItemTemplate = new FuncDataTemplate<T>((row, _) => row is null ? null : make(row)),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
@@ -27,7 +28,7 @@ internal sealed partial class MainWindow
             };
             list.KeyDown += (_, e) =>
             {
-                if (e.Key != Key.Enter || list.SelectedIndex < 0) return;
+                if (e.Key != Key.Enter || list.SelectedIndex < 0 || e.Source is Button or CheckBox) return;
                 start(list.SelectedIndex);
                 e.Handled = true;
             };
@@ -141,19 +142,21 @@ internal sealed partial class MainWindow
             button.Tag = new Site(item, () => Go(item), Picker: item == "Playlists");
             tabs.Children.Add(button);
         }
-        if (name == "Playlists") header.Put(ButtonOf("New playlist", () => SaveList([]), "major"), 2);
+        if (name == "Playlists")
+            header.Put(ButtonOf("New playlist", () => SaveList([]), "major"), 2).Tag = new Site("New playlist", Create: true);
         if (name is "Artists" or "Genres" or "Playlists") return PageWith(header, SplitLibrary(name));
         if (name == "Tracks")
         {
             Button order = null!;
             order = ButtonOf(sort + "  ⌄", () => Menu(order,
-                new[] { "Title", "Artist", "Album", "Length", "Most played" }
+                new[] { "Title", "Artist", "Album", "Length", "Recently added", "Most played" }
                     .Select(s => (s, (Action)(() => { sort = s; ShowPage(); }))).ToArray()));
             header.Put(order, 2);
             var tracks = sort switch
             {
                 "Artist" => songs.OrderBy(s => s.Artist).ThenBy(s => s.Title),
                 "Album" => songs.OrderBy(s => s.Album).ThenBy(s => s.Disc).ThenBy(s => s.Number),
+                "Recently added" => songs.OrderByDescending(s => s.Added),
                 "Length" => songs.OrderByDescending(s => s.Seconds),
                 "Most played" => songs.OrderByDescending(s => s.Plays),
                 _ => songs.OrderBy(s => s.Title)
@@ -265,6 +268,7 @@ internal sealed partial class MainWindow
     {
         var tracks = group.Songs.OrderBy(t => t.GroupRelease != "").ThenBy(t => t.Disc)
             .ThenBy(t => t.Number).ThenBy(t => t.Title).ToArray();
+        _ = CheckCollection(tracks);
         var head = Pair(Label("Album", 28, true), MissingBadge(tracks));
         int size = (int)Math.Clamp(BodyHeight - 426, 124, 320);
         var grid = GridOf("296,*");
@@ -318,7 +322,7 @@ internal sealed partial class MainWindow
         });
         if (playlists) sidebar.ContainerPrepared += (_, e) => MarkRow((ListBoxItem)e.Container, batch, e.Index);
         sidebar.SelectedIndex = Array.IndexOf(groups, current);
-        sidebar.ScrollIntoView(sidebar.SelectedIndex);
+        sidebar.Loaded += (_, _) => sidebar.ScrollIntoView(sidebar.SelectedIndex);
         grid.Put(Panel(sidebar, 8));
         if (playlists) grid.Put(PlaylistDetail(mixes[sidebar.SelectedIndex]), 1);
         else
@@ -366,8 +370,14 @@ internal sealed partial class MainWindow
             row.Put(Label(song.Title).Style("title"), 2).Margin = new(0, 0, 9, 0);
             row.Put(Label(album ? song.Original : song.Artist, 13, false, "sub"), 3).Margin = new(0, 0, 9, 0);
             if (!album) row.Put(Label(song.Album, 13, false, "sub"), 4).Margin = new(0, 0, 9, 0);
-            row.Put(Label(song.Missing ? "Offline" : Time(song.Seconds), 13, false, "sub"), 5);
-            if (song.Missing) row.Opacity = .65;
+            ToolTip.SetTip(row, song.Title + " · " + song.Artist + " · " + song.Album);
+            row.Put(Label(song.Missing ? "Offline" : Time(song.Seconds), 13, false, "sub").Style("duration"), 5);
+            var pick = new CheckBox { MinWidth = 28, HorizontalAlignment = HorizontalAlignment.Center,
+                IsChecked = choices.Selected.Contains(index) }.Style("selectTrack");
+            Avalonia.Automation.AutomationProperties.SetName(pick, "Select " + song.Title);
+            pick.Click += (_, _) => ToggleRow(choices, index, false);
+            row.Put(pick, 5);
+            if (song.Missing) row.Opacity = .78;
             Button dots = null!;
             dots = ButtonOf(Icon(37, 17), () =>
             {

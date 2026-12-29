@@ -21,8 +21,10 @@ internal sealed partial class MainWindow
             Diagnostics.Check(songs.Length == 5000 && songs.Count(s => !s.Missing) == 100, "5000 tracks, 100 online");
             var tracks = songs.Where(s => !s.Missing).OrderBy(s => s.Path).ToArray();
             player.SetVolume(0);
-            player.Play(tracks);
-            player.Toggle();
+            // Do not hold a paused audio device through a long offscreen render sweep.
+            // The last check here and the separate decoder diagnostic exercise playback.
+            player.Select(tracks[0]);
+            foreach (var track in tracks.Skip(1)) player.Add(track, false);
             Refresh();
             Go("Tracks");
             await Task.Delay(180);
@@ -34,6 +36,8 @@ internal sealed partial class MainWindow
             SearchBox.Text = "";
             await Task.Delay(140);
             Diagnostics.Check(page.Name == "Tracks" && activeRows?.ItemCount == 5000, "search reset");
+            await CheckBrowse(output, tracks);
+            int renders = 1;
             foreach (string mode in new[] { "Dark", "Light" })
             {
                 SetTheme(mode);
@@ -44,12 +48,80 @@ internal sealed partial class MainWindow
                     Height = height;
                     await Task.Delay(90);
                     double scale = width == 1280 ? 1.5 : 1;
-                    foreach (string name in new[] { "Home", "Tracks", "Albums", "Album", "Playlists", "Search", "Now", "Queue", "History", "Settings" })
+                    async Task Snap(string name)
                     {
-                        Go(name, name == "Album" ? tracks[0].AlbumKey : name == "Search" ? "Track 003" : "");
-                        await Task.Delay(115);
+                        if (page.Name == "History") await statisticsReady;
+                        await Task.Delay(90);
                         Render($"{mode}-{width}-{name}", width, height, scale);
+                        renders++;
+                        if (Overlay.IsVisible) Dismiss();
                     }
+                    foreach (string name in new[] { "Home", "Tracks", "Albums", "Artists", "Genres", "Search", "Now", "Queue" })
+                    {
+                        Go(name, name == "Search" ? "Event 0" : "");
+                        await Snap(name);
+                    }
+                    Go("Album", tracks[0].AlbumKey);
+                    await Snap("Album");
+                    ToggleRow(trackChoices!, 0, false);
+                    ToggleRow(trackChoices!, 2, false);
+                    await Snap("TrackSelection");
+                    var batch = SelectedBatch(trackChoices!, 0);
+                    ChooseTargets(batch);
+                    await Snap("PlaylistTargets");
+                    Go("Playlists", "Sample");
+                    await Snap("Playlists");
+                    SaveList([]);
+                    await Snap("New");
+                    Rename(activeMix!);
+                    await Snap("Rename");
+                    PickSongs(activeMix!);
+                    await Snap("Pick");
+                    CopyTo(batch, [activeMix!]);
+                    await Snap("Duplicates");
+                    Go("Tracks");
+                    await Task.Delay(90);
+                    BeginDrag(batch);
+                    dwell.Stop();
+                    var target = PageArea.GetVisualDescendants().OfType<Button>()
+                        .Single(c => c.Tag is Site { Label: "Playlists" });
+                    var pt = target.TranslatePoint(new Point(5, 5), Frame)!.Value;
+                    TrackDrag(pt, 0);
+                    TrackDrag(pt, 999);
+                    Diagnostics.Check(page.Name == "Tracks" && DwellMark.IsVisible, "still dragging at 999 ms");
+                    await Snap("Dragging");
+                    TrackDrag(pt, 1000);
+                    Diagnostics.Check(page.Name == "Playlists", "opened Playlists at 1000 ms");
+                    await Snap("PlaylistHover");
+                    EndDrag();
+                    statsTab = "Tracks";
+                    byTime = false;
+                    period = ListeningRange.Lifetime;
+                    Go("History");
+                    await Snap("Stats");
+                    CustomDates();
+                    await Snap("CustomDates");
+                    statsTab = "History";
+                    ShowPage();
+                    await Snap("History");
+                    Go("History", "Artists/" + tracks[0].AlbumArtist);
+                    await Snap("ArtistStats");
+                    Go("History", "Albums/" + tracks[0].AlbumKey);
+                    await Snap("AlbumStats");
+                    Go("History", "Tracks/" + tracks[0].Id);
+                    await Snap("TrackStats");
+                    Go("Settings");
+                    await Snap("Settings");
+                    EditHome();
+                    await Snap("HomeLayout");
+                    ExportDialog();
+                    await Snap("Export");
+                    RecentSearches();
+                    await Snap("RecentSearches");
+                    Shortcuts();
+                    await Snap("Shortcuts");
+                    MissingDialog(songs.Where(t => t.Missing).Take(3).ToArray());
+                    await Snap("Missing");
                 }
             }
             void Render(string name, int width, int height, double scale)
@@ -62,7 +134,19 @@ internal sealed partial class MainWindow
                 picture.Render(surface);
                 picture.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
             }
-            Diagnostics.Check(Directory.GetFiles(output, "*.png").Length == 61, "61 renders");
+            Width = 850;
+            Height = 540;
+            await Task.Delay(125);
+            foreach (var item in new[] { "History", "Playlists", "Album", "Settings" })
+            {
+                statsTab = "Tracks";
+                Go(item, item == "Album" ? tracks[0].AlbumKey : "");
+                await statisticsReady;
+                await Task.Delay(120);
+                Render("Light-850-" + (item == "History" ? "Stats" : item), 850, 540, 1);
+                renders++;
+            }
+            Diagnostics.Check(renders >= 170 && Directory.GetFiles(output, "*.png").Length == renders, $"{renders} renders");
             player.Stop();
             var audio = Directory.CreateDirectory(Path.Combine(output, "added")).FullName;
             var file = Path.Combine(audio, "new.wav");
@@ -74,7 +158,9 @@ internal sealed partial class MainWindow
             var added = songs.Single(s => s.Path == file);
             Go("Queue");
             StartTracks([added, tracks[1], tracks[1], tracks[2]], 0);
-            Run(() => player.Move(2, -1));
+            pressed = new Site("", Index: 2, QueueVersion: player.Revision);
+            BeginDrag(new([tracks[2]], []));
+            Drop(new Site("", Index: 1, QueueVersion: player.Revision));
             Run(() => player.Move(0, 0));
             Diagnostics.Check(player.Upcoming.SequenceEqual([tracks[2], tracks[1]]), "reorder and remove queued occurrences");
             for (int i = 0; i < 60 && player.Position < .15 && player.Completions == 0; i++) await Task.Delay(100);

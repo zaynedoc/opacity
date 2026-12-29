@@ -66,7 +66,7 @@ internal sealed partial class MainWindow
             line.Put(Label($"{++i}.", 13, false, "sub"));
             line.Put(Label(entry.Label(kind), 13), 1).Margin = new(0, 0, 8, 0);
             line.Put(Label($"{entry.Count:N0} " + (entry.Count == 1 ? "listen" : "listens"), 13, false, "sub"), 2);
-            var action = ButtonOf(line, () => OpenRank(kind, entry.Track));
+            var action = ButtonOf(line, () => OpenRank(kind, entry.Track), "", $"{entry.Label(kind)} · {entry.Count:N0} listens");
             action.HorizontalAlignment = HorizontalAlignment.Stretch;
             action.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             action.Padding = new(0);
@@ -178,6 +178,7 @@ internal sealed partial class MainWindow
             Content = Stack(16, Label("Settings", 28, true), Label("Appearance", 19, true), Panel(Stack(14,
                     Row("Theme", choose), Row("Interface size", Line(9, smaller, Label(zoom + "%"), larger,
                         ButtonOf("Reset", () => SetZoom(75), "outline"))),
+                    Row("Scroll speed", WheelControls()),
                     Row("Home layout", ButtonOf("Customize", EditHome, "outline")),
                     Row("Navigation and playback", ButtonOf("Keyboard shortcuts", Shortcuts, "outline"))), 22),
                 Label("Music folders", 19, true), Panel(paths, 22),

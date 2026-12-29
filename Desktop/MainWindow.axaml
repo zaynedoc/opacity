@@ -66,6 +66,12 @@
       <Setter Property="CornerRadius" Value="6"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
     <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Marked}"/></Style>
+    <Style Selector="CheckBox.selectTrack"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="ListBoxItem.choosing CheckBox.selectTrack"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="ListBoxItem.choosing TextBlock.duration"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="ListBoxItem.choosing:not(.picked) /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
     <Style Selector="ListBoxItem.picked /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Marked}"/><Setter Property="BorderBrush" Value="{DynamicResource FocusColor}"/><Setter Property="BorderThickness" Value="3,0,0,0"/>
     </Style>

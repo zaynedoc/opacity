@@ -16,8 +16,9 @@ internal sealed partial class MainWindow
         Run(() =>
         {
             var all = Mix.Read(db);
-            if (!all.Where(m => !m.Deleted).Select(m => (m.Name, Keys: string.Join('\0', m.Keys)))
-                .SequenceEqual(mixes.Select(m => (m.Name, Keys: string.Join('\0', m.Keys)))))
+            var visible = all.Where(m => !m.Deleted).ToArray();
+            if (visible.Length != mixes.Count || visible.Where((m, i) =>
+                m.Name != mixes[i].Name || !m.Keys.SequenceEqual(mixes[i].Keys)).Any())
                 throw new IOException("Playlists changed. Refresh the library and try again.");
             edit(all);
             db.Put("mixes", all);
@@ -29,8 +30,12 @@ internal sealed partial class MainWindow
             if (focus is int i && activeRows is { ItemCount: > 0 } list)
             {
                 list.SelectedIndex = Math.Clamp(i, 0, list.ItemCount - 1);
-                list.ScrollIntoView(list.SelectedIndex);
-                list.Focus();
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (activeRows != list || closed) return;
+                    list.ScrollIntoView(list.SelectedIndex);
+                    list.Focus(NavigationMethod.Tab);
+                }, DispatcherPriority.Loaded);
             }
         });
     }
@@ -100,6 +105,7 @@ internal sealed partial class MainWindow
     {
         activeMix = mix;
         var tracks = Entries(mix);
+        _ = CheckCollection(tracks);
         int size = BodyWidth < 970 || BodyHeight < 650 ? 84 : BodyWidth < 1200 ? 112 : 128;
         var grid = GridOf($"{size},*");
         grid.ColumnSpacing = 12;

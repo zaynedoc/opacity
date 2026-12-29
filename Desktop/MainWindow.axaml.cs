@@ -29,7 +29,9 @@ internal sealed partial class MainWindow : Window
         InitializeComponent();
         player = new(db);
         SetZoom(db.Get("uiScale", 75), false);
-        SetTheme(db.Get("previewTheme", "Dark"));
+        SetTheme(db.Get("previewTheme", db.Get("theme", "Dark")));
+        wheelSpeed = Math.Clamp(db.Get("scrollSpeed", 120), 50, 200);
+        AddHandler(PointerWheelChangedEvent, ScrollWheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         void NavItem(string name, string label, string icon)
         {
             nav[name] = ButtonOf(Glyph(icon), () => Go(name == "Library" ? tab : name), "icon", label);
@@ -79,6 +81,7 @@ internal sealed partial class MainWindow : Window
         {
             closed = true;
             EndDrag();
+            visit?.Cancel();
             clock.Stop();
             noticeTimer.Stop();
             player.Dispose();
@@ -128,6 +131,7 @@ internal sealed partial class MainWindow : Window
     async Task Reload(string? folder = null)
     {
         if (busy || closed) return;
+        EndDrag();
         busy = true;
         AddFolder.IsEnabled = false;
         string? report = null;
@@ -219,6 +223,8 @@ internal sealed partial class MainWindow : Window
 
     void ShowPage()
     {
+        visit?.Cancel();
+        visit = null;
         ClearSelection();
         activeMix = null;
         trackChoices = null;
@@ -243,6 +249,7 @@ internal sealed partial class MainWindow : Window
         if (player.Current == null)
         {
             MiniCover.Content = Cover(null, 52);
+            Avalonia.Automation.AutomationProperties.SetName(Current, "Set up library");
             MiniTitle.Text = "Open your music library";
             MiniArtist.Text = songs.Length == 0 ? "Choose a music folder" : "Reconnect your music folder";
             Mini.IsVisible = true;
