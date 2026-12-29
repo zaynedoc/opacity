@@ -57,8 +57,15 @@ internal sealed partial class MainWindow
         return stack;
     }
 
-    Control EmptyPage() => Panel(Center("Your music library", "Choose a folder to start listening. Your files stay where they are.",
-        ButtonOf("Add music folder", async () => await ChooseFolder(), "major")));
+    Control EmptyPage()
+    {
+        var setup = ButtonOf("Set up library", () => Go("Settings"), "major");
+        setup.Margin = new(0, 10, 0, 0);
+        setup.Padding = new(16, 8);
+        return Panel(Stack(9, Label("Your music library", 25, true),
+            Label("Choose a music folder to start listening. Your files stay where they are.", 14, false, "sub"),
+            setup), 30);
+    }
 
     Group[] Groups(string kind)
     {
@@ -128,6 +135,7 @@ internal sealed partial class MainWindow
             return PageWith(details, TrackTable(group.Songs));
         }
         tab = name;
+        header.MinHeight = 42;
         var title = header.Put(Label("Library", 28, true));
         title.Margin = new(0, 0, 27, 0);
         var tabs = header.Put(Line(19), 1);
@@ -162,7 +170,17 @@ internal sealed partial class MainWindow
     {
         int start = Array.FindIndex(tracks, s => !s.Missing);
         if (start < 0) { Notify("No tracks are available. Reconnect your music folder."); return; }
-        Run(() => player.Play(tracks, start, shuffle));
+        StartTracks(tracks, start, shuffle);
+    }
+
+    void StartTracks(Song[] tracks, int index, bool shuffle = false)
+    {
+        Run(() =>
+        {
+            player.Play(tracks, index, shuffle);
+            playingMix = page.Name == "Playlist" && int.TryParse(page.Key, out var i) ? mixes.ElementAtOrDefault(i) : null;
+            pendingMix = playingMix != null;
+        });
     }
 
     Control SearchPage()
@@ -184,7 +202,7 @@ internal sealed partial class MainWindow
         foreach (var heading in new[] { "Title", "Artist", "Album", "Length" })
             header.Put(Label(heading, 12, false, "sub"), ++col);
         table.Put(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom }.Style("rule"));
-        void Play(int index) => Run(() => player.Play(tracks, index));
+        void Play(int index) => StartTracks(tracks, index);
         var list = Rows(tracks, song =>
         {
             var row = GridOf(widths);
@@ -196,7 +214,7 @@ internal sealed partial class MainWindow
             row.Put(Label(song.Missing ? "Offline" : Time(song.Seconds), 13, false, "sub"), 4);
             if (song.Missing) row.Opacity = .6;
             Button dots = null!;
-            dots = ButtonOf("···", () =>
+            dots = ButtonOf(Icon(37, 17), () =>
             {
                 var container = dots.FindAncestorOfType<ListBoxItem>();
                 int index = container == null ? -1 : activeRows?.IndexFromContainer(container) ?? -1;
@@ -206,6 +224,7 @@ internal sealed partial class MainWindow
                     ("Save as playlist…", () => SaveList([song])),
                     ("View album", () => Go("Album", song.AlbumKey)));
             }, "icon", "Track options");
+            dots.Opacity = .55;
             row.Put(dots, 5);
             return row;
         }, Play);

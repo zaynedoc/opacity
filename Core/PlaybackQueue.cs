@@ -68,5 +68,27 @@ internal sealed class PlaybackQueue<T> where T : class
         Upcoming = Upcoming.OrderBy(_ => Random.Shared.Next()).ToList();
     }
 
-    public void RestoreOrder() => Upcoming = Upcoming.OrderBy(x => original.IndexOf(x)).ToList();
+    public void RestoreOrder()
+    {
+        // IndexOf grouped repeated tracks together and scanned the list for every row.
+        // Consume one remaining occurrence at a time, preserving later additions.
+        var left = Upcoming.CountBy(x => x).ToDictionary();
+        var restored = new List<T>(Upcoming.Count);
+        void Take(T track)
+        {
+            if (left.GetValueOrDefault(track) == 0) return;
+            restored.Add(track);
+            left[track]--;
+        }
+        foreach (var item in original) Take(item);
+        foreach (var item in Upcoming) Take(item);
+        Upcoming = restored;
+        original.Clear();
+    }
+
+    public void Rebind(Func<T, T> resolve)
+    {
+        foreach (var list in new[] { Past, Upcoming, original })
+            for (int i = 0; i < list.Count; i++) list[i] = resolve(list[i]);
+    }
 }

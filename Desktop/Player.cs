@@ -26,9 +26,7 @@ internal sealed class Player(Library db) : IDisposable
     public void Rebind(Dictionary<string, Song> songs)
     {
         if (Current != null && songs.TryGetValue(Current.Id, out var current)) Current = current;
-        foreach (var list in new[] { queue.Past, queue.Upcoming })
-            for (int i = 0; i < list.Count; i++)
-                if (songs.TryGetValue(list[i].Id, out var item)) list[i] = item;
+        queue.Rebind(track => songs.GetValueOrDefault(track.Id, track));
         Revision++;
     }
 

@@ -14,7 +14,20 @@ internal sealed partial class MainWindow
     void Run(Action operation)
     {
         int count = player.Completions;
-        try { operation(); }
+        try
+        {
+            operation();
+            if (playingMix != null && ((pendingMix && player.Position > 0) || count != player.Completions))
+            {
+                pendingMix = false;
+                playingMix.Recent = DateTime.UtcNow.Ticks;
+                var stored = Mix.Read(db);
+                var active = stored.FirstOrDefault(m => !m.Deleted && m.Name == playingMix.Name);
+                if (active != null) active.Recent = playingMix.Recent;
+                db.Put("mixes", stored);
+                if (page.Name == "Home" && count == player.Completions) ShowPage();
+            }
+        }
         catch (Exception ex)
         {
             failure = ex.Message;
@@ -60,7 +73,7 @@ internal sealed partial class MainWindow
         var prev = ButtonOf(Icon(2, large ? 37 : 29), () => Run(player.Previous), "icon", "Previous");
         var next = ButtonOf(Icon(4, large ? 37 : 29), () => Run(player.Next), "icon", "Next");
         var repeat = ButtonOf(Icon(5, large ? 20 : 15), () => Run(() => player.Repeat = !player.Repeat), "icon", "Repeat list");
-        var toggle = ButtonOf(null!, () => Run(player.Toggle), "icon", "Play or pause");
+        var toggle = ButtonOf(null!, () => { if (player.Current == null) Go("Settings"); else Run(player.Toggle); }, "icon", "Play or pause");
         int size = large ? 60 : 36;
         toggle.Width = toggle.Height = size;
         var symbol = new PathIcon { Width = large ? 21 : 14, Height = large ? 22 : 15 };
@@ -99,6 +112,29 @@ internal sealed partial class MainWindow
             Opacity = .001, MinHeight = 0, Height = layer.Height
         });
         AutomationProperties.SetName(slider, volume ? "Volume" : "Playback position");
+        void UpdatePointer(PointerEventArgs e)
+        {
+            var width = slider.Bounds.Width;
+            if (width > 0) slider.Value = Math.Clamp(e.GetPosition(slider).X / width, 0, 1);
+            e.Handled = true;
+        }
+        slider.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!e.GetCurrentPoint(slider).Properties.IsLeftButtonPressed) return;
+            slider.Focus();
+            e.Pointer.Capture(slider);
+            UpdatePointer(e);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        slider.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (e.Pointer.Captured == slider) UpdatePointer(e);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        slider.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (e.Pointer.Captured != slider) return;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         slider.ValueChanged += (_, _) =>
         {
             if (settingMeters) return;
@@ -204,21 +240,23 @@ internal sealed partial class MainWindow
         {
             var list = Rows(player.Upcoming.Select((song, index) => new Slot(song, index)).ToArray(), slot =>
             {
-                var row = GridOf("47,*,54,36");
-                row.Put(Cover(slot.Track.Cover, 40));
-                row.Put(Stack(1, Label(slot.Track.Title), Label(slot.Track.Artist, 13, false, "sub")), 1);
+                var row = GridOf("58,*,54,36");
+                row.Put(Cover(slot.Track.Cover, 45));
+                row.Put(Stack(2, Label(slot.Track.Title), Label(slot.Track.Artist, 13, false, "sub")), 1).VerticalAlignment = VerticalAlignment.Center;
                 row.Put(Label(Time(slot.Track.Seconds), 13, false, "sub"), 2);
                 int i = slot.Index;
                 Button dots = null!;
-                dots = ButtonOf("···", () => Menu(dots,
+                dots = ButtonOf(Icon(37, 17), () => Menu(dots,
                     ("Play now", () => Run(() => player.Jump(i))),
                     ("Move up", () => Run(() => player.Move(i, -1))),
                     ("Move down", () => Run(() => player.Move(i, 1))),
                     ("Remove", () => Run(() => player.Move(i, 0)))), "icon", "Queue options");
+                dots.Opacity = .55;
                 row.Put(dots, 3);
                 return row;
             }, index => Run(() => player.Jump(index)));
             list.Classes.Add("queue");
+            list.Margin = new(0, 11, 0, 0);
             panel.Put(list, 0, 1);
         }
     }

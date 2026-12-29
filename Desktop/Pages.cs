@@ -2,14 +2,16 @@ namespace Opacity.Desktop;
 
 internal sealed partial class MainWindow
 {
-    ListenEntry[] Leaders(string kind) => ListeningLog.Rank(songs.Where(s => s.Plays > 0)
-        .Select(s => new ListenEntry(s, s.Plays, null)).ToArray(), kind, false);
+    ListenEntry[] Leaders(string kind) => songs
+        .GroupBy(s => kind == "Artists" ? s.AlbumArtist : kind == "Albums" ? s.AlbumKey : s.Id)
+        .Select(g => new ListenEntry(g.First(), g.Sum(s => s.Plays), null))
+        .Where(e => e.Count > 0).OrderByDescending(e => e.Count).ThenBy(e => e.Track.Title).ToArray();
 
     void OpenRank(string kind, Song s)
     {
         if (kind == "Artists") Go("Artist", s.AlbumArtist);
         else if (kind == "Albums") Go("Album", s.AlbumKey);
-        else Run(() => player.Play([s]));
+        else StartTracks([s], 0);
     }
 
     Control HomePage()
@@ -17,8 +19,9 @@ internal sealed partial class MainWindow
         var grid = GridOf("*,*,*", "Auto,Auto");
         grid.ColumnSpacing = 26;
         grid.RowSpacing = 19;
-        var recent = Groups("Albums").OrderByDescending(g => g.Songs.Max(s => s.Recent))
-            .ThenBy(g => g.Name).ToArray();
+        var recent = Groups("Playlists").Select((group, i) => (group, time: mixes[i].Recent))
+            .Concat(Groups("Albums").Select(group => (group, time: group.Songs.Max(s => s.Recent))))
+            .Where(x => x.time > 0).OrderByDescending(x => x.time).Select(x => x.group).ToArray();
         offset = Math.Clamp(offset, 0, Math.Max(0, recent.Length - columns));
         var prev = ButtonOf(Glyph("M17 4 L9 12 L17 20", 15), () => { offset -= columns; ShowPage(); }, "icon", "Earlier albums");
         var next = ButtonOf(Glyph("M9 4 L17 12 L9 20", 15), () => { offset += columns; ShowPage(); }, "icon", "More albums");
@@ -32,7 +35,8 @@ internal sealed partial class MainWindow
         int size = (int)((Math.Min(1420, Math.Max(788, Bounds.Width - 62)) - 56) / columns) - 18;
         int index = 0;
         foreach (var album in recent.Skip(offset).Take(columns)) strip.Put(Tile(album, size), index++);
-        var box = grid.Put(Panel(Stack(9, heading, strip)));
+        var box = grid.Put(Panel(Stack(9, heading, recent.Length > 0 ? strip :
+            Label("Albums and playlists will appear here as you listen.", 14, false, "sub"))));
         box.Padding = new(28, 13, 28, 13);
         Grid.SetColumnSpan(box, 3);
         int column = 0;
@@ -55,6 +59,7 @@ internal sealed partial class MainWindow
                 stack.Children.Add(action);
             }
             if (i == 0) stack.Children.Add(Label("No listens yet", 14, false, "sub"));
+            stack.MinHeight = 197;
             var view = ButtonOf(Label("View All", 13).Style("link"), () => Go("Top", kind));
             view.Padding = new(0);
             view.Margin = new(0, 5, 0, 0);
@@ -106,7 +111,7 @@ internal sealed partial class MainWindow
                 var when = entry.Since.HasValue ? $"{entry.Count} between {entry.Since:g} and {entry.At:g}" : $"{entry.At:g}";
                 row.Put(Label(when, 13, false, "sub"), 3);
                 return row;
-            }, index => Run(() => player.Play([events[index].Track])));
+            }, index => StartTracks([events[index].Track], 0));
             grid.Children.Clear();
             Control body = events.Length > 0 ? Panel(list, 15) :
                 Center("No dated listens", "A listen counts when you play at least half a track and let it finish.");

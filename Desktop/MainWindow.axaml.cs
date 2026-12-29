@@ -17,6 +17,8 @@ internal sealed partial class MainWindow : Window
     Song[] songs = [];
     Dictionary<string, Song> byId = [];
     List<Mix> mixes = [];
+    Mix? playingMix;
+    bool pendingMix;
     string theme = "Dark", tab = "Albums", sort = "Title";
     bool busy, closed, suppressSearch;
     int generation, offset, columns;
@@ -47,7 +49,7 @@ internal sealed partial class MainWindow : Window
             else Go("Search", SearchBox.Text ?? "");
         };
         AddFolder.Click += async (_, _) => await ChooseFolder();
-        Current.Click += (_, _) => Go("Now");
+        Current.Click += (_, _) => Go(player.Current == null ? "Settings" : "Now");
         SmallTransport.Content = Transport(false);
         SmallOptions.Content = Options(false);
         MiniBar.Content = Meter(false, true);
@@ -75,7 +77,7 @@ internal sealed partial class MainWindow : Window
                 if (songs.Length > 0 && page.Name is "Home" or "Albums" or "Artists" or "Playlists" or "Genres") ShowPage();
             }
         };
-        if (Program.Capture != null)
+        if (Program.Capture != null || (Program.Sample != null && Program.Minutes == 0))
         {
             ShowActivated = false;
             ShowInTaskbar = false;
@@ -86,6 +88,7 @@ internal sealed partial class MainWindow : Window
         {
             await Reload();
             if (Program.Capture != null) await CheckWindow(Program.Capture);
+            else if (Program.Sample != null) await SamplePlayback(Program.Sample);
         };
     }
 
@@ -124,13 +127,22 @@ internal sealed partial class MainWindow : Window
             }
             var snapshot = await Task.Run(() => (Songs: db.Load().ToArray(), Mixes: Mix.Read(db), Links: db.Links()));
             var missing = await Availability.Missing(snapshot.Songs, default);
+            var songsBeforeLoad = songs;
             songs = snapshot.Songs;
             mixes = snapshot.Mixes.Where(m => !m.Deleted).ToList();
+            if (playingMix != null) playingMix = mixes.FirstOrDefault(m => m.Name == playingMix.Name);
             byId = songs.ToDictionary(s => s.Id);
             var aliases = snapshot.Links.Where(m => m.Accepted).ToDictionary(m => m.Old, m => m.New);
             foreach (var id in aliases.Keys)
                 if (byId.TryGetValue(Library.Canonical(id, aliases), out var song)) byId[id] = song;
             foreach (var s in songs) s.Missing = missing.Contains(s.Path);
+            // An end event can arrive after the background read but before this handoff.
+            foreach (var old in songsBeforeLoad)
+                if (byId.TryGetValue(old.Id, out var current) && current.Local < old.Local)
+                {
+                    current.Local = old.Local;
+                    current.Recent = Math.Max(current.Recent, old.Recent);
+                }
             player.Rebind(byId);
             if (player.Current == null)
                 player.Select(songs.Where(s => !s.Missing).OrderByDescending(s => s.Recent).ThenBy(s => s.Title).FirstOrDefault());
@@ -139,7 +151,7 @@ internal sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             Notify(ex.Message);
-            if (Program.Capture != null) Program.Result = 1;
+            if (Program.Capture != null || Program.Sample != null) Program.Result = 1;
         }
         finally
         {
@@ -155,6 +167,12 @@ internal sealed partial class MainWindow : Window
         if (busy) return;
         try
         {
+            if (!StorageProvider.CanPickFolder)
+            {
+                Go("Settings");
+                Notify("Enter the music folder path in Settings.");
+                return;
+            }
             var folder = (await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Add music folder" })).FirstOrDefault();
             if (folder?.TryGetLocalPath() is string path) await Reload(path);
         }
@@ -199,9 +217,15 @@ internal sealed partial class MainWindow : Window
         Browse.IsVisible = !full;
         PageArea.Children.Clear();
         FullGrid.Children.Clear();
+        largeRefresh.Clear();
         if (full) { FullPlayer(); Refresh(); return; }
-        Mini.IsVisible = player.Current != null;
-        PageArea.Margin = new Thickness(0, Mini.IsVisible ? 24 : 0, 0, 0);
+        if (player.Current == null)
+        {
+            MiniCover.Content = Cover(null, 52);
+            MiniTitle.Text = "Open your music library";
+            MiniArtist.Text = songs.Length == 0 ? "Choose a music folder" : "Reconnect your music folder";
+            Mini.IsVisible = true;
+        }
         PageArea.Put(page.Name switch
         {
             "Settings" => SettingsPage(),

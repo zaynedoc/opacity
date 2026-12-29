@@ -20,6 +20,11 @@ internal static class PortableChecks
         q.Reset([], ["x", "y", "z"], true);
         q.RestoreOrder();
         check(q.Upcoming.SequenceEqual(["x", "y", "z"]), "unshuffle restores queue order");
+        q.Reset([], ["a", "b", "a", "c"], true);
+        q.Upcoming.Add("d");
+        q.Rebind(s => s.ToUpperInvariant());
+        q.RestoreOrder();
+        check(q.Upcoming.SequenceEqual(["A", "B", "A", "C", "D"]), "unshuffle restores interleaved duplicates across rescan");
         string[] source = ["a", "b", "b"];
         var first = q.StartShuffled(source);
         check(q.Upcoming.Append(first).Order().SequenceEqual(source) && source.SequenceEqual(["a", "b", "b"]),

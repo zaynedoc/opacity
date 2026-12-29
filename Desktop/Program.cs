@@ -8,6 +8,8 @@ namespace Opacity.Desktop;
 
 internal static class Program
 {
+    public static string? Sample { get; private set; }
+    public static int Minutes { get; private set; }
     public static string? Capture { get; private set; }
     public static string Root { get; private set; } = "";
     public static int Result;
@@ -32,13 +34,20 @@ internal static class Program
             }
             if (Option("--reopen") is string path) { Diagnostics.Reopen(path); return 0; }
             Capture = Option("--capture");
-            if (Capture != null)
+            Sample = Option("--sample");
+            if (int.TryParse(Option("--minutes"), out var minutes)) Minutes = Math.Clamp(minutes, 0, 120);
+            if ((Capture ?? Sample) is string output)
             {
-                Diagnostics.RequireNew(Capture);
-                Root = Path.Combine(Capture, "fixture");
-                Diagnostics.Seed(Root);
+                Diagnostics.RequireNew(output);
+                Root = Path.Combine(output, "fixture");
+                if (Sample != null) Diagnostics.Seed(Root, true);
             }
-            else Root = Path.Combine(ProfilePaths.Current().Data, "ListeningPreview");
+            else
+            {
+                var data = ProfilePaths.Current().Data;
+                Root = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OPACITY_PROFILE"))
+                    ? Path.Combine(data, "ListeningPreview") : data + "-preview";
+            }
             Directory.CreateDirectory(Root);
             using var guard = new FileStream(Path.Combine(Root, "preview.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
             var app = AppBuilder.Configure<DesktopApp>().UsePlatformDetect();

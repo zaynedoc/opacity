@@ -73,6 +73,9 @@
       <Setter Property="Background" Value="{DynamicResource Glass}"/>
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     </Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Opacity" Value="0.4"/>
+    </Style>
     <Style Selector="Button.major:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource FocusColor}"/>
       <Setter Property="Foreground" Value="{DynamicResource CanvasColor}"/>
@@ -90,7 +93,7 @@
     </Style>
     <Style Selector="Border.rule"><Setter Property="Background" Value="{DynamicResource LineColor}"/></Style>
     <Style Selector="Border.mini"><Setter Property="Background" Value="{DynamicResource Card}"/></Style>
-    <Style Selector="ListBox.queue ListBoxItem"><Setter Property="Height" Value="62"/></Style>
+    <Style Selector="ListBox.queue ListBoxItem"><Setter Property="Height" Value="66"/></Style>
     <Style Selector="ListBox.tiles ListBoxItem">
       <Setter Property="Height" Value="NaN"/><Setter Property="Padding" Value="0"/>
       <Setter Property="Focusable" Value="False"/>

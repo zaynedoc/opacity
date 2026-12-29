@@ -12,13 +12,13 @@ internal static class Diagnostics
         Directory.CreateDirectory(path);
     }
 
-    public static void Seed(string root)
+    public static void Seed(string root, bool sample)
     {
         var media = Directory.CreateDirectory(Path.Combine(root, "media")).FullName;
         var rows = Enumerable.Range(0, 5000).Select(i =>
         {
             string path = Path.Combine(media, $"{i:D4}.wav");
-            if (i < 100) SilentFixture.WriteSilence(path, 1);
+            if (i < 100) SilentFixture.WriteSilence(path, sample && i == 0 ? 40 : 1);
             return new SourceRow(path, i == 0 ? "Dramaturgy ドラマツルギー" : $"Track {i:D4}",
                 $"Event {i / 100}", $"Album {i / 25:D3}", "1", 3);
         }).ToArray();
