@@ -2,5 +2,6 @@
   <Folder Name="/App/">
     <Project Path="App/Opacity.csproj" />
   </Folder>
+  <Project Path="Core/Opacity.Core.csproj" />
   <Project Path="Tests/Tests.csproj" />
 </Solution>

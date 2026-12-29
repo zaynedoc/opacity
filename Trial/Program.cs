@@ -60,14 +60,14 @@ internal static class Program
             }
         }
 
-        var boundary = new Coverage();
+        var boundary = new Opal.Listen();
         boundary.Sample(2);
-        if (!boundary.Qualifies(4)) throw new Exception("Exactly half should count");
-        var duplicate = new Coverage();
+        if (!boundary.Finish(4, natural: true)) throw new Exception("Exactly half should count");
+        var duplicate = new Opal.Listen();
         duplicate.Sample(1);
         duplicate.Seek(0);
         duplicate.Sample(1);
-        if (duplicate.Qualifies(4)) throw new Exception("Repeated intervals were counted twice");
+        if (duplicate.Finish(4, natural: true)) throw new Exception("Repeated intervals were counted twice");
         Log("PASS exact half and overlapping intervals");
         session.Start(0);
         Until(() => session.Position > .45);

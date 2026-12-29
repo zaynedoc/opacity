@@ -36,8 +36,7 @@ internal sealed class Session : IDisposable
     public bool Started => audio != null;
     readonly Stopwatch transition = new();
     IAudio? audio;
-    Coverage coverage = new();
-    string token = "";
+    Opal.Listen coverage = new();
     readonly int seconds;
     readonly bool testing;
 
@@ -157,7 +156,6 @@ internal sealed class Session : IDisposable
         Duration = seconds;
         Position = 0;
         coverage = new();
-        token = Guid.NewGuid().ToString("N");
         audio = Engine.Open(EngineName, Current.File, Volume);
     }
 
@@ -190,12 +188,12 @@ internal sealed class Session : IDisposable
         if (audio.Ended)
         {
             transition.Restart();
-            if (coverage.Qualifies(Duration))
+            if (coverage.Finish(Duration, natural: true))
             {
                 using var db = Open();
                 using var cmd = db.CreateCommand();
                 cmd.CommandText = "INSERT OR IGNORE INTO events VALUES($token,$id,$utc)";
-                cmd.Parameters.AddWithValue("$token", token);
+                cmd.Parameters.AddWithValue("$token", coverage.Token);
                 cmd.Parameters.AddWithValue("$id", Index);
                 cmd.Parameters.AddWithValue("$utc", DateTime.UtcNow.Ticks);
                 Completed += cmd.ExecuteNonQuery();
@@ -229,37 +227,5 @@ internal sealed class Session : IDisposable
         Stop();
         try { root.Delete(true); }
         catch (IOException ex) { Console.Error.WriteLine(ex.Message); }
-    }
-}
-
-// Trial copy of the WPF unique-interval policy, kept separate until Phase 2.
-internal sealed class Coverage
-{
-    readonly List<(double Start, double End)> spans = [];
-    double start, position;
-    public void Seek(double target)
-    {
-        if (position > start) spans.Add((start, position));
-        start = position = target;
-    }
-
-    public void Sample(double p)
-    {
-        if (p < position - .3 || p > position + 2) Seek(p);
-        else position = Math.Max(position, p);
-    }
-
-    public bool Qualifies(double duration)
-    {
-        if (duration <= 0) return false;
-        if (duration - position < 1.1 && position > start) position = duration;
-        Seek(duration);
-        double total = 0, edge = 0;
-        foreach (var span in spans.OrderBy(x => x.Start))
-        {
-            total += Math.Max(0, Math.Min(duration, span.End) - Math.Max(span.Start, edge));
-            edge = Math.Max(edge, span.End);
-        }
-        return total >= duration / 2;
     }
 }

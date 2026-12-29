@@ -4,48 +4,14 @@ using System.Diagnostics;
 
 namespace Opal;
 
-internal sealed class Listen
-{
-    readonly List<(double start, double end)> parts = new();
-    double from, position;
-    bool ended;
-    public string Token = Guid.NewGuid().ToString();
-    public void Seek(double seconds)
-    {
-        if (position > from)
-            parts.Add((from, position));
-        position = from = seconds;
-    }
-    public void Sample(double p)
-    {
-        if (p < position - .3 || p > position + 2)
-            Seek(p);
-        else
-            position = Math.Max(position, p);
-    }
-    public bool Finish(double duration, bool natural)
-    {
-        if (ended || !natural || duration <= 0)
-            return false;
-        ended = true;
-        if (duration - position < 1.1 && position > from)
-            position = duration;
-        Seek(duration);
-        double played = 0, edge = 0;
-        foreach (var (start, end) in parts.OrderBy(x => x.start))
-        {
-            played += Math.Max(0, Math.Min(duration, end) - Math.Max(start, edge));
-            edge = Math.Max(edge, end);
-        }
-        return played >= duration * .5;
-    }
-}
 internal partial class Shell
 {
     readonly Library db = new(Program.Root);
     readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromMilliseconds(180) };
     List<Song> songs = new();
-    List<Song> queue = new(), past = new(), unshuffled = new();
+    readonly PlaybackQueue<Song> sequence = new();
+    List<Song> queue { get => sequence.Upcoming; set => sequence.Upcoming = value; }
+    List<Song> past => sequence.Past;
     Song? song;
     bool repeat, shuffle, closing, pendingPlaylistStart;
     MediaPlaybackList? chain;
@@ -329,20 +295,10 @@ internal partial class Shell
             Play(available, playlist: playlist);
             return;
         }
-        // Include track one in the draw and keep the original order for Shuffle off.
-        var order = available.ToArray();
-        Random.Shared.Shuffle(order);
-        if (order.SequenceEqual(available))
-        {
-            int other = Array.FindIndex(order, track => track != order[0]);
-            if (other > 0) (order[0], order[other]) = (order[other], order[0]);
-        }
-        unshuffled = available.ToList();
-        past.Clear();
-        queue = order.Skip(1).ToList();
+        var first = sequence.StartShuffled(available);
         playingMix = playlist;
         pendingPlaylistStart = playlist != null;
-        Open(order[0]);
+        Open(first);
     }
     void Play(IEnumerable<Song> source, int index = 0, Mix? playlist = null)
     {
@@ -356,10 +312,8 @@ internal partial class Shell
         }
         playingMix = playlist;
         pendingPlaylistStart = playlist != null;
-        past = items.Take(index).Where(x => !x.Missing).ToList();
-        queue = items.Skip(index + 1).Where(x => !x.Missing).ToList();
-        if (shuffle)
-            ShuffleQueue();
+        sequence.Reset(items.Take(index).Where(x => !x.Missing),
+            items.Skip(index + 1).Where(x => !x.Missing), shuffle);
         Open(items[index]);
     }
     void Open(Song next)
@@ -405,17 +359,8 @@ internal partial class Shell
         catch (Exception ex) { Error(ex.Message); }
     }
     static MediaPlaybackItem Item(Song s) => new(MediaSource.CreateFromUri(new Uri(s.Path)));
-    // The current list is past + song + queue, including duplicates and queue edits.
-    Song? NextInList => queue.Count > 0 ? queue[0] : repeat ? past.FirstOrDefault() ?? song : null;
-
-    Song? Advance()
-    {
-        if (NextInList is not Song next) return null;
-        if (song != null) past.Add(song);
-        if (queue.Count == 0) (queue, past) = (past, queue);
-        queue.RemoveAt(0);
-        return next;
-    }
+    Song? NextInList => sequence.Peek(song, repeat);
+    Song? Advance() => sequence.Advance(song, repeat);
 
     void PlayQueued(int index)
     {
@@ -425,12 +370,7 @@ internal partial class Shell
             MissingDialog([queue[index]], queue[index].Title);
             return;
         }
-        // Jump within the list without discarding its beginning.
-        if (song != null) past.Add(song);
-        past.AddRange(queue.Take(index));
-        var next = queue[index];
-        queue.RemoveRange(0, index + 1);
-        Open(next);
+        Open(sequence.Jump(song, index));
     }
 
     void PrepareNext()
@@ -535,18 +475,7 @@ internal partial class Shell
             Seek(0);
             return;
         }
-        if (past.Count == 0 && (!repeat || queue.Count == 0))
-        {
-            if (song != null)
-                Open(song);
-            return;
-        }
-        if (song != null)
-            queue.Insert(0, song);
-        if (past.Count == 0) (queue, past) = (past, queue);
-        var s = past[^1];
-        past.RemoveAt(past.Count - 1);
-        Open(s);
+        if (sequence.Previous(song, repeat) is Song previous) Open(previous);
     }
     void Seek(double ratio)
     {
@@ -558,11 +487,6 @@ internal partial class Shell
         listen.Seek(pos);
         player.PlaybackSession.Position = TimeSpan.FromSeconds(pos);
     }
-    void ShuffleQueue()
-    {
-        unshuffled = queue.ToList();
-        queue = queue.OrderBy(_ => Random.Shared.Next()).ToList();
-    }
     void ChangeQueue()
     {
         PrepareNext();
@@ -572,9 +496,9 @@ internal partial class Shell
     {
         shuffle = !shuffle;
         if (shuffle)
-            ShuffleQueue();
+            sequence.Shuffle();
         else
-            queue = queue.OrderBy(x => unshuffled.IndexOf(x)).ToList();
+            sequence.RestoreOrder();
         ChangeQueue();
     }
 }

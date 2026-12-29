@@ -16,6 +16,7 @@
     <Version>0.1.0-trial.1</Version>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Core/Opacity.Core.csproj" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
