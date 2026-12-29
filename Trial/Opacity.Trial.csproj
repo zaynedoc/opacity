@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TrialOS Condition="'$(TrialOS)' == '' and '$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' != 'linux-x64'">windows</TrialOS>
+    <TrialOS Condition="'$(TrialOS)' == ''">linux</TrialOS>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(TrialOS)' == 'windows'">net10.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <OutputType Condition="'$(TrialOS)' == 'windows'">WinExe</OutputType>
+    <ApplicationIcon>../App/Assets/Mark.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>packages.$(TrialOS).lock.json</NuGetLockFilePath>
+    <DebugType>embedded</DebugType>
+    <Version>0.1.0-trial.1</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" Condition="'$(TrialOS)' == 'linux'" />
+    <AvaloniaResource Include="../App/Assets/*.ttf" Link="Fonts/%(Filename)%(Extension)" />
+    <AvaloniaResource Include="../App/Assets/Mark.ico" Link="Mark.ico" />
+    <None Update="check-arch.sh" CopyToOutputDirectory="PreserveNewest" Condition="'$(TrialOS)' == 'linux'" />
+    <None Update="README.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../App/Assets/OFL.txt" Link="OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

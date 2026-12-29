@@ -1,0 +1,183 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Opacity.Trial" x:Class="Opacity.Trial.TrialWindow"
+        Title="Opacity Wrap · Desktop trial" Icon="/Mark.ico" Width="1120" Height="750"
+        MinWidth="880" MinHeight="540" WindowStartupLocation="CenterScreen"
+        FontFamily="avares://Opacity.Trial/Fonts#Opal Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif"
+        Background="{DynamicResource CanvasColor}" Foreground="{DynamicResource Ink}" FontSize="14">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="CanvasColor">#111215</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#F4F5F8</SolidColorBrush>
+          <SolidColorBrush x:Key="Secondary">#B8BDC7</SolidColorBrush>
+          <SolidColorBrush x:Key="LineColor">#353946</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">#232428</SolidColorBrush>
+          <SolidColorBrush x:Key="Field">#272B34</SolidColorBrush>
+          <SolidColorBrush x:Key="FocusColor">#B7CCFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Marked">#29364D</SolidColorBrush>
+          <SolidColorBrush x:Key="Dialog">#1D2025</SolidColorBrush>
+          <SolidColorBrush x:Key="Glass">#17FFFFFF</SolidColorBrush>
+          <LinearGradientBrush x:Key="Stage" StartPoint="0%,0%" EndPoint="62%,96%">
+            <GradientStop Color="#1E2C41" Offset="0"/><GradientStop Color="#111215" Offset="1"/>
+          </LinearGradientBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="CanvasColor">#F0F2F6</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#192232</SolidColorBrush>
+          <SolidColorBrush x:Key="Secondary">#505D70</SolidColorBrush>
+          <SolidColorBrush x:Key="LineColor">#C9D0DC</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">White</SolidColorBrush>
+          <SolidColorBrush x:Key="Field">White</SolidColorBrush>
+          <SolidColorBrush x:Key="FocusColor">#2957A6</SolidColorBrush>
+          <SolidColorBrush x:Key="Marked">#DBE7FC</SolidColorBrush>
+          <SolidColorBrush x:Key="Dialog">White</SolidColorBrush>
+          <SolidColorBrush x:Key="Glass">#17213864</SolidColorBrush>
+          <LinearGradientBrush x:Key="Stage" StartPoint="0%,0%" EndPoint="62%,96%">
+            <GradientStop Color="#CADBF5" Offset="0"/><GradientStop Color="#F5F7FA" Offset="1"/>
+          </LinearGradientBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Window.Styles>
+    <Style Selector="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
+    <Style Selector="TextBlock.sub"><Setter Property="Foreground" Value="{DynamicResource Secondary}"/><Setter Property="FontSize" Value="13"/></Style>
+    <Style Selector="TextBlock.head"><Setter Property="FontSize" Value="27"/><Setter Property="FontWeight" Value="Bold"/></Style>
+    <Style Selector="Button">
+      <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="BorderThickness" Value="0"/><Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Padding" Value="8,5"/><Setter Property="MinHeight" Value="32"/>
+    </Style>
+    <Style Selector="Button.major"><Setter Property="Background" Value="{DynamicResource Ink}"/><Setter Property="Foreground" Value="{DynamicResource CanvasColor}"/></Style>
+    <Style Selector="Button.major PathIcon"><Setter Property="Foreground" Value="{DynamicResource CanvasColor}"/></Style>
+    <Style Selector="Button.outline"><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource LineColor}"/><Setter Property="Padding" Value="15,6"/></Style>
+    <Style Selector="Button.icon"><Setter Property="Width" Value="36"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="0"/></Style>
+    <Style Selector="Slider">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Background" Value="{DynamicResource LineColor}"/>
+    </Style>
+    <Style Selector="Slider /template/ Thumb"><Setter Property="Width" Value="12"/><Setter Property="Height" Value="12"/><Setter Property="Background" Value="{DynamicResource Ink}"/></Style>
+    <Style Selector="PathIcon"><Setter Property="Width" Value="17"/><Setter Property="Height" Value="17"/></Style>
+    <Style Selector="ListBox"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="BorderThickness" Value="0"/></Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="12,5"/><Setter Property="Height" Value="48"/>
+      <Setter Property="CornerRadius" Value="6"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Marked}"/></Style>
+    <Style Selector="ListBoxItem:selected TextBlock.title"><Setter Property="Foreground" Value="{DynamicResource FocusColor}"/></Style>
+    <Style Selector="Border.cover"><Setter Property="Background" Value="{DynamicResource LineColor}"/><Setter Property="CornerRadius" Value="4"/></Style>
+    <Style Selector="Border.cover PathIcon"><Setter Property="Width" Value="13"/><Setter Property="Height" Value="13"/><Setter Property="Foreground" Value="{DynamicResource Secondary}"/><Setter Property="Data" Value="M10,0 A10,10 0 1 1 9.99,0 Z M10,1.5 A8.5,8.5 0 1 0 10.01,1.5 Z M5,9 L6,8 L10,12 L14,8 L15,9 L10,14 Z"/></Style>
+  </Window.Styles>
+  <Grid Background="{DynamicResource CanvasColor}">
+    <Grid x:Name="Body" RowDefinitions="46,*">
+      <Grid ColumnDefinitions="*,400,*" Margin="12,0">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button x:Name="LibraryButton" Classes="icon" ToolTip.Tip="Library" AutomationProperties.Name="Library">
+            <PathIcon Data="M1,3 L9,3 L12,6 L23,6 L23,22 L1,22 Z M3,5 L3,20 L21,20 L21,8 L11,8 L8,5 Z"/>
+          </Button>
+          <Button x:Name="QueueButton" Classes="icon" ToolTip.Tip="Up next" AutomationProperties.Name="Up next">
+            <PathIcon Data="M1 3H23V5H1Z M1 10H16V12H1Z M1 17H13V19H1Z M17 12L24 17L17 22Z"/>
+          </Button>
+        </StackPanel>
+        <Border Grid.Column="1" Background="{DynamicResource Field}" CornerRadius="9" Margin="0,5">
+          <Grid ColumnDefinitions="38,*">
+            <PathIcon Width="14" Height="14" Foreground="{DynamicResource Secondary}" Data="M9,0 A9,9 0 1 1 8.99,0 Z M9,2 A7,7 0 1 0 9.01,2 Z M15,17 L17,15 L23,21 L21,23 Z"/>
+            <TextBox x:Name="Search" Grid.Column="1" PlaceholderText="Search library" PlaceholderForeground="{DynamicResource Secondary}" BorderThickness="0" CornerRadius="8" Background="Transparent" VerticalContentAlignment="Center" Padding="2,0"/>
+          </Grid>
+        </Border>
+        <Button x:Name="Details" Grid.Column="2" HorizontalAlignment="Right">Trial settings</Button>
+      </Grid>
+      <Grid Grid.Row="1" x:Name="Library" RowDefinitions="72,85,*" Margin="31,20,31,19" MaxWidth="1200">
+        <Border Background="{DynamicResource Card}">
+          <Grid ColumnDefinitions="*,Auto,*" Margin="9,0">
+            <Button x:Name="Current" HorizontalContentAlignment="Stretch" Padding="0">
+              <Grid ColumnDefinitions="52,*" ColumnSpacing="8">
+                <Border Classes="cover" Height="52"><PathIcon/></Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1"><TextBlock x:Name="MiniTitle" FontWeight="Medium"/><TextBlock x:Name="MiniArtist" Classes="sub"/></StackPanel>
+              </Grid>
+            </Button>
+            <ContentControl Grid.Column="1" x:Name="SmallTransport" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+              <Button Classes="icon" x:Name="Mute" AutomationProperties.Name="Mute" ToolTip.Tip="Mute">
+                <PathIcon Data="M1,8 L6,8 L13,2 L13,22 L6,16 L1,16 Z M3,10 L3,14 L7,14 L11,18 L11,6 L7,10 Z M17,7 Q22,12 17,17 L16,15 Q19,12 16,9 Z"/>
+              </Button>
+              <Slider VerticalAlignment="Center" x:Name="Volume" Width="92" Minimum="0" Maximum="100" Value="35" AutomationProperties.Name="Volume"/>
+              <Button x:Name="OpenQueue" ToolTip.Tip="Up next">Up next</Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <ProgressBar x:Name="MiniSeek" Height="3" VerticalAlignment="Bottom" Maximum="1" Background="{DynamicResource LineColor}" Foreground="{DynamicResource FocusColor}"/>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="26">
+          <TextBlock Classes="head">Library</TextBlock>
+          <Border BorderBrush="{DynamicResource FocusColor}" BorderThickness="0,0,0,2" VerticalAlignment="Center" Padding="0,6">
+            <TextBlock FontWeight="Bold">Tracks</TextBlock>
+          </Border>
+          <TextBlock x:Name="CountLabel" Classes="sub"/>
+        </StackPanel>
+        <Border Grid.Row="2" Background="{DynamicResource Card}" CornerRadius="12" Padding="17,0,17,10">
+          <Grid RowDefinitions="40,*">
+            <Grid ColumnDefinitions="1.2*,*,*,54" Margin="60,0,26,0">
+              <TextBlock Classes="sub">Title</TextBlock><TextBlock Grid.Column="1" Classes="sub">Artist</TextBlock>
+              <TextBlock Grid.Column="2" Classes="sub">Album</TextBlock><TextBlock Grid.Column="3" Classes="sub">Length</TextBlock>
+            </Grid>
+            <ListBox Grid.Row="1" x:Name="Rows" AutomationProperties.Name="Tracks">
+              <ListBox.ItemTemplate><DataTemplate x:DataType="local:Track">
+                <Grid ColumnDefinitions="46,1.2*,*,*,54" Margin="0,0,14,0">
+                  <Border Classes="cover" Width="34" Height="34" HorizontalAlignment="Left"><PathIcon/></Border>
+                  <TextBlock Grid.Column="1" Classes="title" Text="{Binding Title}" FontWeight="Medium" Margin="0,0,10,0"/>
+                  <TextBlock Grid.Column="2" Classes="sub" Text="{Binding Artist}"/>
+                  <TextBlock Grid.Column="3" Classes="sub" Text="{Binding Album}"/>
+                  <TextBlock Grid.Column="4" Classes="sub">0:30</TextBlock>
+                </Grid>
+              </DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+      </Grid>
+      <Border Grid.Row="1" x:Name="Queue" IsVisible="False" Background="{DynamicResource Stage}" Padding="31,20,31,19">
+        <Grid ColumnDefinitions="2*,3*" ColumnSpacing="42" MaxWidth="1200">
+          <Grid RowDefinitions="*,Auto,Auto,Auto,Auto,Auto" MaxWidth="450" Margin="0,20">
+            <Viewbox Stretch="Uniform"><Border Classes="cover" Width="360" Height="360" CornerRadius="9"><PathIcon Width="26" Height="26"/></Border></Viewbox>
+            <TextBlock Grid.Row="1" x:Name="LargeTitle" Classes="head" TextAlignment="Center" Margin="0,15,0,2"/>
+            <TextBlock Grid.Row="2" x:Name="LargeArtist" Classes="sub" TextAlignment="Center"/>
+            <Slider x:Name="Seek" Grid.Row="3" Minimum="0" Maximum="1" SmallChange=".03" LargeChange=".1" AutomationProperties.Name="Playback position"/>
+            <Grid Grid.Row="4"><TextBlock x:Name="Elapsed" Classes="sub"/><TextBlock HorizontalAlignment="Right" Classes="sub">0:30</TextBlock></Grid>
+            <ContentControl Grid.Row="5" HorizontalAlignment="Center" Margin="0,10" x:Name="BigTransport"/>
+          </Grid>
+          <Border Grid.Column="1" Background="{DynamicResource Glass}" Padding="24,18" CornerRadius="12">
+            <Grid RowDefinitions="50,*">
+              <TextBlock Classes="head" FontSize="24">Up next</TextBlock>
+              <Button x:Name="Back" HorizontalAlignment="Right">Back to library</Button>
+              <ListBox x:Name="NextTracks" Grid.Row="1" AutomationProperties.Name="Upcoming tracks">
+                <ListBox.ItemTemplate><DataTemplate x:DataType="local:Track">
+                  <Grid ColumnDefinitions="46,*,50">
+                    <Border Classes="cover" Height="36" Width="36" HorizontalAlignment="Left"><PathIcon/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontWeight="Medium"/><TextBlock Text="{Binding Artist}" Classes="sub" FontSize="12"/></StackPanel>
+                    <TextBlock Grid.Column="2" Classes="sub">0:30</TextBlock>
+                  </Grid>
+                </DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+    <Border x:Name="Overlay" IsVisible="False" Background="#9905070A">
+      <Border Background="{DynamicResource Dialog}" Width="440" Padding="23" BorderBrush="{DynamicResource LineColor}" BorderThickness="1" CornerRadius="12" VerticalAlignment="Center">
+        <StackPanel Spacing="17">
+          <TextBlock Classes="head" FontSize="22">Desktop trial</TextBlock>
+          <TextBlock TextWrapping="Wrap" TextTrimming="None">This temporary library plays quiet test noise. Its tracks and listening history are removed when you close the window.</TextBlock>
+          <TextBlock x:Name="Report" TextWrapping="Wrap" TextTrimming="None" Classes="sub"/>
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+            <TextBlock>Theme</TextBlock><Button Grid.Column="1" x:Name="Dark" Classes="outline">Dark</Button>
+            <Button Grid.Column="2" x:Name="Light" Classes="outline">Light</Button>
+            <Button Grid.Column="3" x:Name="SystemTheme" Classes="outline">System</Button>
+          </Grid>
+          <Button x:Name="Done" HorizontalAlignment="Right" Classes="outline">Done</Button>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</Window>
