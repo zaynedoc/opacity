@@ -39,7 +39,8 @@ internal partial class Shell
             TrackTransfer(point, timestamp: now + 1000);
             now += 1100;
             UpdateLayout();
-            Require(page == destination && carrying != null, "Lost transfer hovering over " + label);
+            Require(page == destination && carrying != null,
+                $"Lost transfer hovering over {label} (page {page}, carrying {carrying != null}, target {overSite?.Label}).");
         }
         var saved = mixes;
         Mix Sample(string name) => new() { Name = ValidName(name) ? name : Guid.NewGuid().ToString() };

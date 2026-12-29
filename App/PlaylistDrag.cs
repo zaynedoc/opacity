@@ -95,6 +95,10 @@ internal partial class Shell
         dragLayer.Children.Add(dragBadge);
         Grid.SetRowSpan(dragLayer, 2);
 
+        // Capture drives the same transfer methods with synthetic coordinates and a
+        // controlled clock. Layout can raise real MouseMove events with no button down.
+        if (Diagnostic && args.Contains("--capture")) return;
+
         frame.PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (ArmTransfer(e.GetPosition(frame), Keyboard.Modifiers)) e.Handled = true;
