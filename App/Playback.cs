@@ -1,5 +1,3 @@
-using Windows.Media.Playback;
-using Windows.Media.Core;
 using System.Diagnostics;
 
 namespace Opal;
@@ -14,8 +12,7 @@ internal partial class Shell
     List<Song> past => sequence.Past;
     Song? song;
     bool repeat, shuffle, closing, pendingPlaylistStart;
-    MediaPlaybackList? chain;
-    MediaPlaybackItem? active;
+    object? active => player.Active;
     Listen listen = new();
     double duration;
     string page = "Home", detail = "", query = "";
@@ -23,8 +20,8 @@ internal partial class Shell
     readonly List<Action> updates = new();
     readonly DispatcherTimer resize = new() { Interval = TimeSpan.FromMilliseconds(160) };
     readonly DispatcherTimer typing = new() { Interval = TimeSpan.FromMilliseconds(220) };
-    double Position => player.PlaybackSession.Position.TotalSeconds;
-    bool Playing => player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
+    double Position => player.Position;
+    bool Playing => player.Playing;
     partial void LibraryView(ref FrameworkElement? view);
     partial void PlaylistView(ref FrameworkElement? view);
     partial void SettingsView(ref FrameworkElement? view);
@@ -64,7 +61,7 @@ internal partial class Shell
         {
             if (active != null)
             {
-                double len = player.PlaybackSession.NaturalDuration.TotalSeconds;
+                double len = player.Duration;
                 if (len > 0)
                     duration = len;
                 if (Playing)
@@ -82,8 +79,6 @@ internal partial class Shell
                 a();
             Share();
         };
-        player.MediaFailed += (_, e) => Dispatch(() => { if (active != null) Error(e.ErrorMessage); });
-        player.MediaEnded += (_, _) => { var item = active; Dispatch(() => { if (active != null && active == item && queue.Count == 0) End(); }); };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && Mouse.Captured is SongList list)
@@ -321,10 +316,8 @@ internal partial class Shell
         song = next;
         listen = new();
         duration = song.Seconds;
-        active = null;
-        chain = null;
         player.Pause();
-        player.Source = null;
+        player.Clear();
         if (song.Missing)
         {
             RefreshPlayer();
@@ -333,32 +326,11 @@ internal partial class Shell
         }
         try
         {
-            var list = new MediaPlaybackList();
-            active = Item(song);
-            list.Items.Add(active);
-            chain = list;
-            PrepareNext();
-            list.CurrentItemChanged += (_, args) =>
-            {
-                var reason = args.Reason;
-                var old = args.OldItem;
-                Dispatch(() =>
-                {
-                    if (list != chain || old == null || old != active)
-                        return;
-                    if (reason == MediaPlaybackItemChangedReason.EndOfStream)
-                        End();
-                    else if (reason == MediaPlaybackItemChangedReason.Error)
-                        Error("Unable to decode audio.");
-                });
-            };
-            player.Source = list;
-            player.Play();
+            player.Open(song, NextInList);
             RefreshPlayer();
         }
         catch (Exception ex) { Error(ex.Message); }
     }
-    static MediaPlaybackItem Item(Song s) => new(MediaSource.CreateFromUri(new Uri(s.Path)));
     Song? NextInList => sequence.Peek(song, repeat);
     Song? Advance() => sequence.Advance(song, repeat);
 
@@ -373,22 +345,10 @@ internal partial class Shell
         Open(sequence.Jump(song, index));
     }
 
-    void PrepareNext()
-    {
-        if (chain == null || active == null || song == null)
-            return;
-        var list = chain.Items;
-        int i = list.IndexOf(active);
-        if (i < 0)
-            return;
-        // History lives in past. Bound the native list across long loops.
-        while (i-- > 0) list.RemoveAt(0);
-        while (list.Count > 1) list.RemoveAt(list.Count - 1);
-        if (NextInList is Song next) list.Add(Item(next));
-    }
+    void PrepareNext() => player.PrepareNext(NextInList);
     void End()
     {
-        if (song == null || active == null || chain == null)
+        if (song == null || active == null)
             return;
         if (listen.Finish(duration, true))
         {
@@ -402,14 +362,12 @@ internal partial class Shell
                 RecordPlaylistPlay(utc);
             }
         }
-        active = null;
         if (Advance() is Song next)
         {
             song = next;
             duration = song.Seconds;
             listen = new();
-            active = chain.CurrentItem;
-            if (active == null)
+            if (!player.FollowNext())
             {
                 Open(song);
                 return;
@@ -418,16 +376,13 @@ internal partial class Shell
         }
         else
         {
-            chain = null;
-            player.Source = null;
+            player.Clear();
         }
         RefreshPlayer();
     }
     async void Error(string text)
     {
-        active = null;
-        chain = null;
-        player.Source = null;
+        player.Clear();
         RefreshPlayer();
         var failed = song;
         if (failed == null) return;
@@ -463,9 +418,7 @@ internal partial class Shell
             Open(next);
             return;
         }
-        active = null;
-        chain = null;
-        player.Source = null;
+        player.Clear();
         RefreshPlayer();
     }
     void Previous()
@@ -485,7 +438,7 @@ internal partial class Shell
         if (Playing)
             listen.Sample(Position);
         listen.Seek(pos);
-        player.PlaybackSession.Position = TimeSpan.FromSeconds(pos);
+        player.Position = pos;
     }
     void ChangeQueue()
     {

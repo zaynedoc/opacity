@@ -14,7 +14,6 @@ global using System.Globalization;
 global using static Opal.Ui;
 using System.Windows.Shell;
 using Windows.Media.Core;
-using Player = Windows.Media.Playback.MediaPlayer;
 namespace Opal;
 
 internal static class Program
@@ -36,7 +35,7 @@ internal static class Program
 }
 internal partial class Shell : Window
 {
-    readonly Player player = new();
+    readonly WindowsPlayback player;
     const double ContentWidth = 1600;
     readonly Grid host = new() { MaxWidth = ContentWidth, Margin = new Thickness(42, 28, 42, 26) };
     const double HeaderHeight = 60;
@@ -51,6 +50,7 @@ internal partial class Shell : Window
     public Shell(string[] a)
     {
         args = a;
+        player = new(Dispatch, End, Error, () => queue.Count == 0);
         InitTheme();
         Title = "Opacity Wrap";
         Width = Math.Max(1000, Math.Min(1400, SystemParameters.WorkArea.Width * .94));
@@ -114,8 +114,6 @@ internal partial class Shell : Window
             tick.Stop();
             resize.Stop();
             typing.Stop();
-            player.Pause();
-            player.Source = null;
             player.Dispose();
             presence.Dispose();
         };

@@ -113,12 +113,12 @@ internal partial class Shell
                 Navigate("Queue");
                 await Task.Delay(400);
                 var current = active;
-                var queued = chain!.Items[1];
+                var queued = player.Prepared![1];
                 var view = Descendants<SongList>(host).Single();
                 if (!view.Arm(new Point(18, 44), out _)) throw new InvalidOperationException("Queue grip missing");
                 view.DropAt(new Point(18, 132));
                 bool reordered = song == items[0] && active == current && queue[0] == items[1] &&
-                    chain.Items[1] != queued && chain.Items.Count == 2;
+                    player.Prepared![1] != queued && player.Prepared!.Count == 2;
                 queue.Clear();
                 ChangeQueue();
                 bool kept = song == items[0] && active != null;
@@ -129,7 +129,7 @@ internal partial class Shell
                 await WaitFor(() => items[0].Local > first, "First album song did not complete.");
                 if (song != items[1] || NextInList != items[0]) throw new InvalidOperationException("Repeat skipped the second song.");
                 await WaitFor(() => items[1].Local > second, "Second album song did not complete.");
-                if (song != items[0] || chain?.Items.Count != 2 || !queue.SequenceEqual([items[1]]))
+                if (song != items[0] || player.Prepared?.Count != 2 || !queue.SequenceEqual([items[1]]))
                     throw new InvalidOperationException("Album did not loop in order.");
                 await WaitFor(() => items[0].Local == first + 2, "Second pass failed.");
                 repeat = false;
@@ -178,7 +178,7 @@ internal partial class Shell
                         Find(songs, "Eve");
                     }
                     await Task.Delay(200);
-                    File.AppendAllText(path, $"{song?.Title} {player.PlaybackSession.PlaybackState} {Position:F2} {songs.Sum(s => s.Local)}\n");
+                    File.AppendAllText(path, $"{song?.Title} {player.State} {Position:F2} {songs.Sum(s => s.Local)}\n");
                     if (active == null)
                         break;
                 }
