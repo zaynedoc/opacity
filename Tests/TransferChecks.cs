@@ -110,6 +110,10 @@ internal static class TransferChecks
                 && !copy.Get("share", false) && Mix.Read(copy).Single().Keys.SequenceEqual([row.Key, other.Key, row.Key]),
                 "exact event, counts, accepted and rejected moves, settings and duplicate playlist positions");
             int OfflineCount() => Availability.Missing(tracks.ToArray(), default).GetAwaiter().GetResult().Count;
+            check(copy.Complete(row.Key, "duration", 234567, 3.125) &&
+                !copy.Complete(row.Key, "duration", 234568, 90) &&
+                copy.Load().Single(s => s.Id == row.Key) is { Seconds: 3.125, Plays: 11, Title: "Local" },
+                "measured duration is atomic with one unique event and keeps display metadata");
             File.Move(audio, audio + ".away");
             check(OfflineCount() == 2 && copy.Load().Count == 2, "disconnect retains records");
             File.Move(audio + ".away", audio);

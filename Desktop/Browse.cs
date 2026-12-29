@@ -6,6 +6,7 @@ namespace Opacity.Desktop;
 internal sealed partial class MainWindow
 {
     static readonly string[] Tabs = ["Albums", "Tracks", "Artists", "Genres", "Playlists"];
+    static string TrackCount(int count) => count == 1 ? "1 track" : $"{count:N0} tracks";
     sealed record Group(string Kind, string Key, string Name, string Subtitle, Song[] Songs, string? Cover);
 
     static ListBox Rows<T>(T[] items, Func<T, Control> make, Action<int>? start = null) where T : class
@@ -73,7 +74,7 @@ internal sealed partial class MainWindow
             return mixes.Select((mix, i) =>
             {
                 var entries = mix.Keys.Select(key => byId.GetValueOrDefault(key)).OfType<Song>().ToArray();
-                return new Group("Playlist", i.ToString(), mix.Name, $"{entries.Length:N0} tracks", entries,
+                return new Group("Playlist", i.ToString(), mix.Name, TrackCount(entries.Length), entries,
                     string.IsNullOrEmpty(mix.Cover) ? entries.FirstOrDefault()?.Cover : mix.Cover);
             }).ToArray();
         var groups = songs.GroupBy(s => kind == "Artists" ? s.AlbumArtist : kind == "Genres" ? s.Genre : s.AlbumKey)
@@ -83,7 +84,7 @@ internal sealed partial class MainWindow
                 var first = tracks[0];
                 return kind == "Albums"
                     ? new Group("Album", g.Key, first.Album, first.AlbumArtist, tracks, first.Cover)
-                    : new Group(kind[..^1], g.Key, g.Key, $"{tracks.Length:N0} tracks", tracks, first.Cover);
+                    : new Group(kind[..^1], g.Key, g.Key, TrackCount(tracks.Length), tracks, first.Cover);
             });
         return groups.OrderBy(g => g.Name).ToArray();
     }
@@ -124,7 +125,7 @@ internal sealed partial class MainWindow
             if (group == null) return Center("Collection unavailable", "Return to your library to select another collection.");
             var details = GridOf("104,*,Auto");
             details.Put(Cover(group.Cover, 90));
-            details.Put(Stack(3, Label(group.Name, 26, true), Label($"{group.Subtitle}   ·   {group.Songs.Length:N0} tracks", 14, false, "sub")), 1).VerticalAlignment = VerticalAlignment.Center;
+            details.Put(Stack(3, Label(group.Name, 26, true), Label(group.Kind == "Album" ? $"{group.Subtitle}   ·   {TrackCount(group.Songs.Length)}" : group.Subtitle, 14, false, "sub")), 1).VerticalAlignment = VerticalAlignment.Center;
             details.Put(Line(8, ButtonOf("Play", () => PlayAll(group.Songs), "major"),
                 ButtonOf("Shuffle", () => PlayAll(group.Songs, true), "outline"),
                 ButtonOf("Add to queue", () => Run(() =>
@@ -187,7 +188,7 @@ internal sealed partial class MainWindow
     {
         var matches = songs.Where(s => s.Search.Contains(page.Key, StringComparison.OrdinalIgnoreCase))
             .OrderBy(s => s.Title).ToArray();
-        var header = Line(18, Label("Search", 28, true), Label($"{matches.Length:N0} tracks", 14, false, "sub"));
+        var header = Line(18, Label("Search", 28, true), Label(TrackCount(matches.Length), 14, false, "sub"));
         return PageWith(header, TrackTable(matches));
     }
 
@@ -247,7 +248,7 @@ internal sealed partial class MainWindow
         };
         var buttons = Line(8, ButtonOf("Cancel", () => dialog.Close()), ButtonOf("Save playlist", () => dialog.Close(input.Text)));
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
-        dialog.Content = new Border { Padding = new(22), Child = Stack(13, Label($"Save {tracks.Length:N0} tracks", 19, true), input, buttons) };
+        dialog.Content = new Border { Padding = new(22), Child = Stack(13, Label($"Save {TrackCount(tracks.Length)}", 19, true), input, buttons) };
         dialog.Opened += (_, _) => input.Focus();
         var name = (await dialog.ShowDialog<string?>(this))?.Trim();
         if (string.IsNullOrEmpty(name)) return;

@@ -102,9 +102,12 @@ internal static class Diagnostics
         player.Seek(2.7);
         Until(() => !player.Active);
         Check(player.Completions == 0, "skip and under-half seek do not count");
+        // Also exercise a known bad estimate when the local tag reader is accurate.
+        songs[2].Seconds = 6;
         player.Play(songs);
         Until(() => !player.Active, 24);
         Check(player.Completions == 3 && songs.All(s => s.Local == 1), "complete ordered album");
+        Check(db.Load().Single(s => s.Number == 3).Seconds is > 2.5 and < 3.6, "decoded duration corrects MP3 estimate");
         var playlist = Mix.Read(db).Single().Keys.Select(id => songs.Single(s => s.Id == id)).ToArray();
         player.Repeat = true;
         player.Play(playlist);

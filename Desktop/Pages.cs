@@ -78,7 +78,7 @@ internal sealed partial class MainWindow
             var row = GridOf("46,*,Auto");
             row.Put(Cover(e.Track.Cover, 34));
             row.Put(Label(e.Label(kind)), 1);
-            row.Put(Label($"{e.Count:N0} listens", 13, false, "sub"), 2);
+            row.Put(Label(e.Count == 1 ? "1 listen" : $"{e.Count:N0} listens", 13, false, "sub"), 2);
             return row;
         }, i => OpenRank(kind, entries[i].Track));
         return PageWith(Label("Top " + kind, 28, true), entries.Length == 0
@@ -91,7 +91,7 @@ internal sealed partial class MainWindow
         grid.Put(Label("Reading history…"));
         _ = LoadHistory(grid, generation);
         return PageWith(Line(18, Label("Listening history", 27, true),
-            Label($"{songs.Sum(s => s.Plays):N0} lifetime listens", 14, false, "sub")), grid);
+            Label(songs.Sum(s => s.Plays) == 1 ? "1 lifetime listen" : $"{songs.Sum(s => s.Plays):N0} lifetime listens", 14, false, "sub")), grid);
     }
 
     async Task LoadHistory(Grid grid, int request)
@@ -151,7 +151,7 @@ internal sealed partial class MainWindow
         {
             Content = Stack(16, Label("Settings", 28, true), Label("Appearance", 19, true), Panel(Row("Theme", choose), 22),
                 Label("Music folders", 19, true), Panel(paths, 22), Label("Listening preview", 19, true),
-                Panel(Stack(8, Label($"{songs.Length:N0} tracks   ·   {songs.Count(s => s.Missing):N0} offline   ·   {(OperatingSystem.IsWindows() ? "Windows Media" : "LibVLC")}"),
+                Panel(Stack(8, Label($"{TrackCount(songs.Length)}   ·   {songs.Count(s => s.Missing):N0} offline   ·   {(OperatingSystem.IsWindows() ? "Windows Media" : "LibVLC")}"),
                     Label("Profile stored separately from the Windows library", 14, false, "sub"),
                     new SelectableTextBlock { Text = db.Root, TextWrapping = TextWrapping.Wrap }), 22))
         };

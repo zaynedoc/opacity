@@ -42,13 +42,13 @@ internal sealed partial class Library
         cmd.CommandText = sql;
         return (long)cmd.ExecuteScalar()!;
     }
-    static void Execute(SqliteConnection db, SqliteTransaction tx, string sql, params object[] values)
+    static int Execute(SqliteConnection db, SqliteTransaction tx, string sql, params object[] values)
     {
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = sql;
         for (int i = 0; i < values.Length; i++) cmd.Parameters.AddWithValue("$" + i, values[i]);
-        cmd.ExecuteNonQuery();
+        return cmd.ExecuteNonQuery();
     }
     SqliteConnection Open()
     {
@@ -85,10 +85,20 @@ internal sealed partial class Library
         using var db = Open();
         Exec(db, "INSERT OR REPLACE INTO settings VALUES($0,$1)", key, JsonSerializer.Serialize(val, Options));
     }
-    public bool Complete(string id, string token, long ticks)
+    public bool Complete(string id, string token, long ticks, double? duration = null)
     {
         using var db = Open();
-        return Exec(db, "INSERT OR IGNORE INTO events VALUES($0,$1,$2)", token, id, ticks) > 0;
+        if (!portable || duration is not double measured || measured <= 0 || !double.IsFinite(measured))
+            return Exec(db, "INSERT OR IGNORE INTO events VALUES($0,$1,$2)", token, id, ticks) > 0;
+
+        // The scanner can misestimate MP3 length. Replace only the stored estimate,
+        // never the music file or the projected row (which includes aggregated plays).
+        using var tx = db.BeginTransaction();
+        if (Execute(db, tx, "INSERT OR IGNORE INTO events VALUES($0,$1,$2)", token, id, ticks) == 0)
+            return false;
+        Execute(db, tx, "UPDATE songs SET data=json_set(data,'$.Seconds',$1) WHERE id=$0", id, measured);
+        tx.Commit();
+        return true;
     }
     public List<(string Old, string New, bool Accepted)> Links()
     {

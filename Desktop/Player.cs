@@ -118,8 +118,10 @@ internal sealed class Player(Library db) : IDisposable
         if (attempt.Finish(Duration, natural: true))
         {
             long now = DateTime.UtcNow.Ticks;
-            if (db.Complete(song.Id, attempt.Token, now))
+            double? correction = Math.Abs(Duration - song.Seconds) >= 1 ? Duration : null;
+            if (db.Complete(song.Id, attempt.Token, now, correction))
             {
+                if (correction.HasValue) song.Seconds = correction.Value;
                 song.Local++;
                 song.Recent = now;
                 Completions++;
