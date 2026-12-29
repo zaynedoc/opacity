@@ -1,4 +1,9 @@
 using Opal;
+if (args is ["--verify-transfer", var fixture, var sandbox])
+{
+    await LinuxProfileChecks.Run(fixture, sandbox);
+    return;
+}
 if (args is ["--prepare-release", var root])
 {
     ReleaseFixtures.Create(root);

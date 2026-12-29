@@ -165,10 +165,13 @@ internal sealed partial class Library
             Query(db, "SELECT id,path FROM locations", r =>
             {
                 if (!items.TryGetValue(r.GetString(0), out var track)) return;
-                track.Path = r.IsDBNull(1) ? "" : r.GetString(1);
+                string location = r.IsDBNull(1) ? "" : r.GetString(1);
                 track.Cover = LocalAsset(track.Cover);
                 // Availability.Missing probes the filesystem off the UI thread.
-                track.Missing = track.Path == "";
+                // Preserve the scanner's last known state for native paths. Only
+                // a reviewed mapping can supersede a foreign availability flag.
+                track.Missing = location == "" || (location == track.Path && track.Missing);
+                track.Path = location;
             });
         Song.GroupExtensions(items.Values);
         return items.Values.ToList();
