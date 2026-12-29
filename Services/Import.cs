@@ -166,6 +166,7 @@ internal sealed class Song
     public uint Disc, Number;
     public bool Missing;
     public double Seconds;
+    public Song ExportCopy() => (Song)MemberwiseClone();
     public long Plays => Imported + Local;
     [System.Text.Json.Serialization.JsonIgnore] public string GroupRelease = "";
     public string AlbumKey => GroupRelease != "" ? GroupRelease : Release.Length > 0 ? Release : Album + "\u001f" + AlbumArtist;

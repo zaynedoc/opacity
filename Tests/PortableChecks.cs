@@ -4,6 +4,20 @@ internal static class PortableChecks
 {
     public static void Run(string root, Action<bool, string> check)
     {
+        var export = Path.Combine(root, "library.csv");
+        var original = new Song { Title = "  =1+1", Artist = "Test, \"試験\"", Local = 3, Imported = 7, Missing = true };
+        var snapshot = original.ExportCopy();
+        original.Local++;
+        Csv.Export(export, [snapshot], false);
+        var text = File.ReadAllText(export);
+        check(text.Contains("\"'  =1+1\"") && text.Contains("\"Test, \"\"試験\"\"\"") &&
+            text.Contains("\"7\",\"3\",\"10\"") && text.TrimEnd().EndsWith("\"No\""),
+            "CSV holds a consistent play snapshot, quotes, Unicode, formula defense and availability");
+        try { Csv.Export(export, [original], false); throw new Exception("Replaced an existing file"); }
+        catch (IOException) { }
+        check(File.ReadAllText(export) == text && !Directory.EnumerateFiles(root, "*.tmp").Any(),
+            "unapproved CSV replacement refused with no temporary residue");
+
         var q = new PlaybackQueue<string>();
         check(q.Advance(null, true) == null, "empty queue does not advance");
         q.Reset(["a"], ["b", "c", "b"], false);

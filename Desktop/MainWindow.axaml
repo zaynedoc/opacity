@@ -93,6 +93,7 @@
     </Style>
     <Style Selector="Border.rule"><Setter Property="Background" Value="{DynamicResource LineColor}"/></Style>
     <Style Selector="Border.mini"><Setter Property="Background" Value="{DynamicResource Card}"/></Style>
+    <Style Selector="ListBox.matches ListBoxItem"><Setter Property="Height" Value="72"/></Style>
     <Style Selector="ListBox.queue ListBoxItem"><Setter Property="Height" Value="66"/></Style>
     <Style Selector="ListBox.tiles ListBoxItem">
       <Setter Property="Height" Value="NaN"/><Setter Property="Padding" Value="0"/>
@@ -104,15 +105,21 @@
     <Style Selector="Border.elapsed"><Setter Property="Background" Value="{DynamicResource Ink}"/></Style>
     <Style Selector="Border.play"><Setter Property="Background" Value="{DynamicResource Ink}"/></Style>
     <Style Selector="PathIcon.invert"><Setter Property="Foreground" Value="{DynamicResource CanvasColor}"/></Style>
+    <Style Selector="Border.accent"><Setter Property="Background" Value="{DynamicResource FocusColor}"/></Style>
+    <Style Selector="Border.marked"><Setter Property="Background" Value="{DynamicResource Marked}"/><Setter Property="CornerRadius" Value="6"/></Style>
+    <Style Selector="Button:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource FocusColor}"/><Setter Property="BorderThickness" Value="2"/></Style>
+    <Style Selector="Button"><Setter Property="Cursor" Value="Hand"/></Style>
     <Style Selector="TextBlock.link"><Setter Property="TextDecorations" Value="Underline"/></Style>
   </Window.Styles>
-  <Grid RowDefinitions="46,*" Background="{DynamicResource CanvasColor}">
+  <LayoutTransformControl x:Name="ZoomHost">
+  <Grid x:Name="Frame" RowDefinitions="46,*" Background="{DynamicResource CanvasColor}">
     <Grid ColumnDefinitions="*,432,*" Margin="6,0">
       <StackPanel x:Name="Nav" Orientation="Horizontal" Spacing="2"/>
       <Grid Grid.Column="1" ColumnDefinitions="36,36,*">
         <StackPanel x:Name="Trail" Grid.ColumnSpan="2" Orientation="Horizontal"/>
         <Border Grid.Column="2" Background="{DynamicResource Field}" CornerRadius="9" Margin="3,5,0,5">
-          <Grid ColumnDefinitions="38,*">
+          <Grid ColumnDefinitions="38,*,34">
+            <Button x:Name="SearchHistory" Grid.Column="2" Padding="0" AutomationProperties.Name="Recent searches" ToolTip.Tip="Recent searches">⌄</Button>
             <PathIcon Width="14" Height="14" Foreground="{DynamicResource Secondary}" Data="M9,0 A9,9 0 1 1 8.99,0 Z M9,2 A7,7 0 1 0 9.01,2 Z M15,17 L17,15 L23,21 L21,23 Z"/>
             <TextBox x:Name="SearchBox" Grid.Column="1" PlaceholderText="Search library" PlaceholderForeground="{DynamicResource Secondary}" BorderThickness="0" CornerRadius="8" Background="Transparent" VerticalContentAlignment="Center" Padding="2,0" AutomationProperties.Name="Search library"/>
           </Grid>
@@ -138,14 +145,18 @@
           <ContentControl x:Name="MiniBar" Grid.Row="1" HorizontalContentAlignment="Stretch"/>
         </Grid>
       </Border>
+      <Border x:Name="SelectionBar" Height="72" Classes="panel" IsVisible="False" Padding="15,6"/>
       <Grid Grid.Row="1" x:Name="PageArea" Margin="0,24,0,0"/>
     </Grid>
     <Border Grid.Row="1" x:Name="Full" Background="{DynamicResource Stage}" IsVisible="False" Padding="31,20">
       <Grid x:Name="FullGrid" MaxWidth="1420"/>
     </Border>
-    <Border x:Name="Notice" Grid.RowSpan="2" Background="{DynamicResource Dialog}" BorderBrush="{DynamicResource LineColor}"
+    <Border x:Name="Overlay" Grid.RowSpan="2" Background="#95000000" IsVisible="False"
+            KeyboardNavigation.TabNavigation="Cycle" Focusable="True" Padding="18"/>
+    <Border x:Name="Notice" IsHitTestVisible="False" AutomationProperties.LiveSetting="Polite" Grid.RowSpan="2" Background="{DynamicResource Dialog}" BorderBrush="{DynamicResource LineColor}"
       BorderThickness="1" IsVisible="False" CornerRadius="9" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="18" Padding="17,10" MaxWidth="710">
       <TextBlock x:Name="Message" TextWrapping="Wrap" TextTrimming="None"/>
     </Border>
   </Grid>
+  </LayoutTransformControl>
 </Window>

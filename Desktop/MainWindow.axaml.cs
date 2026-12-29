@@ -19,7 +19,7 @@ internal sealed partial class MainWindow : Window
     List<Mix> mixes = [];
     Mix? playingMix;
     bool pendingMix;
-    string theme = "Dark", tab = "Albums", sort = "Title";
+    string theme = "Dark", tab = "Albums", sort = "Title", albumSort = "Recently added";
     bool busy, closed, suppressSearch;
     int generation, offset, columns;
     ListBox? activeRows;
@@ -28,6 +28,7 @@ internal sealed partial class MainWindow : Window
     {
         InitializeComponent();
         player = new(db);
+        SetZoom(db.Get("uiScale", 75), false);
         SetTheme(db.Get("previewTheme", "Dark"));
         void NavItem(string name, string label, string icon)
         {
@@ -36,12 +37,18 @@ internal sealed partial class MainWindow : Window
         }
         NavItem("Home", "Home", "M2,11.5 L12,2.4 Q13,1.6 14,2.4 L24,11.5 M5,8.8 V21 Q5,23 7,23 H10 V15 H16 V23 H19 Q21,23 21,21 V8.8");
         NavItem("Library", "Library", "M4,3 H10 L13,6 H22 Q24,6 24,8 V21 Q24,23 22,23 H4 Q2,23 2,21 V5 Q2,3 4,3 Z M8,17 H18");
-        NavItem("History", "Listening history", "M3,22 V15 H7 V22 Z M11,22 V4 H15 V22 Z M19,22 V10 H23 V22 Z");
+        NavItem("History", "Listening stats", "M3,22 V15 H7 V22 Z M11,22 V4 H15 V22 Z M19,22 V10 H23 V22 Z");
         NavItem("Settings", "Settings", "M10.8,2.2 H15.2 L15.9,4.8 18,6 20.8,5.4 23,9.2 21,11.3 V14.7 L23,16.8 20.8,20.6 18,20 15.9,21.2 15.2,23.8 H10.8 L10.1,21.2 8,20 5.2,20.6 3,16.8 5,14.7 V11.3 L3,9.2 5.2,5.4 8,6 10.1,4.8 Z M9.4,13 A3.6,3.6 0 1 1 16.6,13 A3.6,3.6 0 1 1 9.4,13 Z");
         previousPage = ButtonOf(Glyph("M2,12 H24 M11,3 L2,12 L11,21"), () => Travel(back, forward), "icon", "Back");
         nextPage = ButtonOf(Glyph("M2,12 H24 M15,3 L24,12 L15,21"), () => Travel(forward, back), "icon", "Forward");
         Trail.Children.Add(previousPage);
         Trail.Children.Add(nextPage);
+        SearchHistory.Click += (_, _) => RecentSearches();
+        SearchBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { RememberQuery(); activeRows?.Focus(); e.Handled = true; }
+            if (e.Key == Key.Down && string.IsNullOrWhiteSpace(SearchBox.Text)) { RecentSearches(); e.Handled = true; }
+        };
         SearchBox.TextChanged += (_, _) =>
         {
             if (suppressSearch || (SearchBox.Text ?? "") == (page.Name == "Search" ? page.Key : "")) return;
@@ -55,7 +62,14 @@ internal sealed partial class MainWindow : Window
         MiniBar.Content = Meter(false, true);
         clock.Tick += (_, _) => Run(player.Tick);
         noticeTimer.Tick += (_, _) => { Notice.IsVisible = false; noticeTimer.Stop(); };
-        KeyDown += Keys;
+        AddHandler(KeyDownEvent, Keys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        PointerPressed += (_, e) =>
+        {
+            if (Overlay.IsVisible) return;
+            var buttons = e.GetCurrentPoint(this).Properties;
+            if (buttons.IsXButton1Pressed) Travel(back, forward);
+            if (buttons.IsXButton2Pressed) Travel(forward, back);
+        };
         Closing += (_, e) =>
         {
             if (busy) { e.Cancel = true; Notify("Wait for the library update to finish."); }
@@ -70,11 +84,11 @@ internal sealed partial class MainWindow : Window
         };
         SizeChanged += (_, _) =>
         {
-            var count = Math.Clamp((int)((Bounds.Width - 62) / 153), 4, 9);
+            var count = Math.Clamp((int)((BodyWidth - 62) / 153), 4, 9);
             if (columns != count && !busy)
             {
                 columns = count;
-                if (songs.Length > 0 && page.Name is "Home" or "Albums" or "Artists" or "Playlists" or "Genres") ShowPage();
+                if (songs.Length > 0 && page.Name is "Home" or "Albums" or "Artists" or "Playlists" or "Genres" or "Search" or "Matches" or "History") ShowPage();
             }
         };
         if (Program.Capture != null || (Program.Sample != null && Program.Minutes == 0))
@@ -128,6 +142,7 @@ internal sealed partial class MainWindow : Window
             var snapshot = await Task.Run(() => (Songs: db.Load().ToArray(), Mixes: Mix.Read(db), Links: db.Links()));
             var missing = await Availability.Missing(snapshot.Songs, default);
             var songsBeforeLoad = songs;
+            listening = null;
             songs = snapshot.Songs;
             mixes = snapshot.Mixes.Where(m => !m.Deleted).ToList();
             if (playingMix != null) playingMix = mixes.FirstOrDefault(m => m.Name == playingMix.Name);
@@ -189,6 +204,7 @@ internal sealed partial class MainWindow : Window
 
     void Go(string name, string key = "")
     {
+        if (name != "Search") RememberQuery();
         var target = new Page(name, key);
         if (target != page)
         {
@@ -202,7 +218,7 @@ internal sealed partial class MainWindow : Window
     void ShowPage()
     {
         generation++;
-        columns = Math.Clamp((int)((Bounds.Width - 62) / 153), 4, 9);
+        columns = Math.Clamp((int)((BodyWidth - 62) / 153), 4, 9);
         activeRows = null;
         previousPage.IsEnabled = back.Count != 0;
         nextPage.IsEnabled = forward.Count != 0;
@@ -230,7 +246,7 @@ internal sealed partial class MainWindow : Window
         {
             "Settings" => SettingsPage(),
             "History" => HistoryPage(),
-            "Search" => SearchPage(),
+            "Search" or "Matches" => SearchPage(),
             "Top" => TopPage(),
             _ when songs.Length == 0 => EmptyPage(),
             "Home" => HomePage(),
@@ -240,7 +256,18 @@ internal sealed partial class MainWindow : Window
 
     void Keys(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { SearchBox.Focus(); SearchBox.SelectAll(); }
+        if (Overlay.IsVisible)
+        {
+            if (e.Key == Key.Escape) { Dismiss(); e.Handled = true; }
+            return;
+        }
+        bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (ctrl && e.Key is Key.Add or Key.OemPlus) SetZoom(zoom + 5);
+        else if (ctrl && e.Key is Key.Subtract or Key.OemMinus) SetZoom(zoom - 5);
+        else if (ctrl && e.Key is Key.D0 or Key.NumPad0) SetZoom(75);
+        else if (e.Key == Key.BrowserBack) Travel(back, forward);
+        else if (e.Key == Key.BrowserForward) Travel(forward, back);
+        else if (e.Key == Key.F && ctrl) { SearchBox.Focus(); SearchBox.SelectAll(); }
         else if (e.Key == Key.Escape) { Travel(back, forward); PageArea.Focus(); }
         else if (e.KeyModifiers.HasFlag(KeyModifiers.Alt) && e.Key is Key.Left or Key.Right)
         {

@@ -105,7 +105,7 @@ internal sealed partial class MainWindow
     Control Tiles(Group[] items)
     {
         if (items.Length == 0) return Panel(Center("No playlists yet", "Use the playback menu to save the current queue as a playlist."));
-        int size = (int)(Math.Min(1420, Math.Max(788, Bounds.Width - 62)) / columns) - 17;
+        int size = (int)(Math.Min(1420, Math.Max(788, BodyWidth - 62)) / columns) - 17;
         return Rows(items.Chunk(columns).ToArray(), group =>
         {
             var strip = GridOf(string.Join(",", Enumerable.Repeat("*", columns)));
@@ -161,8 +161,19 @@ internal sealed partial class MainWindow
         var groups = Groups(name);
         if (name == "Albums")
         {
-            header.Put(Label("Recently added", 13, false, "sub"), 2);
-            groups = groups.OrderByDescending(g => g.Songs.Max(s => s.Added)).ToArray();
+            Button order = null!;
+            order = ButtonOf(albumSort + "  ⌄", () => Menu(order,
+                new[] { "Title", "Artist", "Recently added", "Most played", "Duration" }
+                    .Select(s => (s, (Action)(() => { albumSort = s; ShowPage(); }))).ToArray()));
+            header.Put(order, 2);
+            groups = albumSort switch
+            {
+                "Artist" => groups.OrderBy(g => g.Subtitle).ToArray(),
+                "Recently added" => groups.OrderByDescending(g => g.Songs.Max(s => s.Added)).ToArray(),
+                "Most played" => groups.OrderByDescending(g => g.Songs.Sum(s => s.Plays)).ToArray(),
+                "Duration" => groups.OrderByDescending(g => g.Songs.Sum(s => s.Seconds)).ToArray(),
+                _ => groups
+            };
         }
         return PageWith(header, Tiles(groups));
     }
@@ -184,11 +195,55 @@ internal sealed partial class MainWindow
         });
     }
 
+    readonly List<string> recentQueries = [];
+
+    void RememberQuery()
+    {
+        if (page.Name != "Search" || string.IsNullOrWhiteSpace(page.Key)) return;
+        string value = page.Key.Trim();
+        recentQueries.RemoveAll(s => s.Equals(value, StringComparison.OrdinalIgnoreCase));
+        recentQueries.Insert(0, value);
+        if (recentQueries.Count > 10) recentQueries.RemoveAt(10);
+    }
+
+    void RecentSearches()
+    {
+        var rows = Stack(4);
+        foreach (var query in recentQueries)
+        {
+            var pick = ButtonOf(Label(query), () => { Dismiss(); Go("Search", query); SearchBox.Focus(); SearchBox.SelectAll(); }, "", query);
+            pick.HorizontalContentAlignment = HorizontalAlignment.Left;
+            pick.HorizontalAlignment = HorizontalAlignment.Stretch;
+            rows.Children.Add(pick);
+        }
+        if (rows.Children.Count == 0) rows.Children.Add(Explanation("Press Enter or open a result to remember a search for this session."));
+        else rows.Children.Add(ButtonOf("Clear searches", () => { recentQueries.Clear(); Dismiss(); }, "outline"));
+        Dialog("Recent searches", rows);
+    }
+
     Control SearchPage()
     {
-        var matches = songs.Where(s => s.Search.Contains(page.Key, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(s => s.Title).ToArray();
-        var header = Line(18, Label("Search", 28, true), Label(TrackCount(matches.Length), 14, false, "sub"));
+        var query = page.Key.Trim();
+        const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+        var matches = songs.Where(s => s.Search.Contains(query, comparison))
+            .OrderByDescending(s => s.Title.Equals(query, comparison) || s.Original.Equals(query, comparison))
+            .ThenByDescending(s => s.AlbumArtist.Equals(query, comparison))
+            .ThenByDescending(s => s.AlbumArtist.StartsWith(query, comparison)).ThenBy(s => s.Title).ToArray();
+        var albums = matches.Select(t => t.AlbumKey).ToHashSet();
+        var groups = Groups("Albums").Where(g => albums.Contains(g.Key)).ToArray();
+        if (page.Name == "Matches") return PageWith(Label("Albums", 24, true), Tiles(groups));
+        var header = Stack(6);
+        if (groups.Length > 0 && BodyHeight >= 650)
+        {
+            int n = Math.Min(columns, 6);
+            var more = ButtonOf($"View all {groups.Length}", () => Go("Matches", page.Key));
+            more.IsVisible = groups.Length > n;
+            header.Children.Add(Pair(Label("Albums", 21, true), more));
+            var strip = Line(9);
+            foreach (var item in groups.Take(n)) strip.Children.Add(Tile(item, 128));
+            header.Children.Add(strip);
+        }
+        header.Children.Add(Pair(Label("Songs", 21, true), Label(TrackCount(matches.Length), 14, false, "sub")));
         return PageWith(header, TrackTable(matches));
     }
 

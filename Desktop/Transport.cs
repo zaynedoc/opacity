@@ -34,6 +34,7 @@ internal sealed partial class MainWindow
             Notify(ex.Message);
             Console.Error.WriteLine(ex);
         }
+        if (count != player.Completions) listening = null;
         if (count != player.Completions && page.Name is "History" or "Home" or "Top") ShowPage();
         Refresh();
     }

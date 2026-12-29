@@ -10,7 +10,7 @@ internal static class Csv
             value = "'" + value;
         return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
-    public static void Export(string path, IEnumerable<Song> tracks)
+    public static void Export(string path, IEnumerable<Song> tracks, bool overwrite = true)
     {
         var temp = path + "." + Guid.NewGuid() + ".tmp";
         try
@@ -25,7 +25,7 @@ internal static class Csv
                     writer.WriteLine(string.Join(",", values.Select(Quote)));
                 }
             }
-            File.Move(temp, path, true);
+            File.Move(temp, path, overwrite);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
