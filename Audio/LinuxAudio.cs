@@ -3,7 +3,7 @@ using LibVLCSharp.Shared;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
-namespace Opacity.Trial;
+namespace Opacity.Audio;
 
 internal sealed class VlcAudio : IAudio
 {
@@ -20,7 +20,7 @@ internal sealed class VlcAudio : IAudio
         player = new MediaPlayer(vlc);
         using var file = new Media(vlc, path, FromType.FromPath);
         player.EndReached += (_, _) => ended = true;
-        player.EncounteredError += (_, _) => error = "LibVLC could not play the test file";
+        player.EncounteredError += (_, _) => error = "LibVLC could not play this file";
         Volume(volume);
         if (!player.Play(file)) error = "LibVLC failed to start";
     }

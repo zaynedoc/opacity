@@ -1,4 +1,4 @@
-namespace Opacity.Trial;
+namespace Opacity.Audio;
 
 // Each decoder instance represents one attempt. Retired instances cannot
 // deliver a late EOF to a new track, even when the same file repeats.

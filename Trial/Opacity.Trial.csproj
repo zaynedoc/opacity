@@ -17,6 +17,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Core/Opacity.Core.csproj" />
+    <Compile Include="../Audio/*.cs" Link="Audio/%(Filename)%(Extension)" />
+    <Using Include="Opacity.Audio" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
