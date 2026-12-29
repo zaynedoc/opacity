@@ -11,7 +11,7 @@ internal static class ReleaseFixtures
         var player = new Library(Path.Combine(root, "player"));
         var audio = Directory.CreateDirectory(Path.Combine(player.Root, "audio")).FullName;
         foreach (string name in new[] { "first.wav", "second.wav" })
-            Shell.WriteSilence(Path.Combine(audio, name), 2);
+            SilentFixture.WriteSilence(Path.Combine(audio, name), 2);
         player.Import("", false, audio, _ => { });
 
         // A mix of local and unavailable files exercises both playback and history-only rows.
@@ -20,7 +20,7 @@ internal static class ReleaseFixtures
         var rows = Enumerable.Range(0, 5000).Select(i =>
         {
             string path = Path.Combine(archive, $"{i:D4}.wav");
-            if (i < 100) Shell.WriteSilence(path, 1);
+            if (i < 100) SilentFixture.WriteSilence(path, 1);
             return new SourceRow(path, i == 0 ? "Dramaturgy ドラマツルギー" : $"Track {i:D4}",
                 $"Event {i / 100}", $"Album {i / 25:D3}", "1", 2);
         }).ToArray();

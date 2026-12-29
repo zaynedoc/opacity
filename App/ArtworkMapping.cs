@@ -21,7 +21,7 @@ internal sealed record Mapping(string AlbumArtist, string AlbumTitle, string Ass
     public static string KeyFromInput(string input)
     {
         string key = input.Trim().ToLowerInvariant();
-        if (key.Length > 256 || key.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "";
+        if (key.Length > 256 || key.Any(c => c < ' ' || "<>:\"/\\|?*".Contains(c))) return "";
         return Path.GetExtension(key) is ".png" or ".jpg" or ".jpeg" or ".webp"
             ? Path.GetFileNameWithoutExtension(key).Trim() : key;
     }

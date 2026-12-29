@@ -10,7 +10,7 @@ internal static class RelocationChecks
         var source = Directory.CreateDirectory(Path.Combine(dir, "old")).FullName;
         var target = Directory.CreateDirectory(Path.Combine(dir, "new")).FullName;
         string old = Path.Combine(source, "song.wav"), path = Path.Combine(target, "song.wav");
-        Shell.WriteSilence(old, 2);
+        SilentFixture.WriteSilence(old, 2);
         lib.Import("", false, source, _ => { });
         var track = lib.Load().Single();
         lib.Complete(track.Id, "play", DateTime.UtcNow.Ticks);

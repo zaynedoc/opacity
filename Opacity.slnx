@@ -3,5 +3,6 @@
     <Project Path="App/Opacity.csproj" />
   </Folder>
   <Project Path="Core/Opacity.Core.csproj" />
+  <Project Path="Services/Opacity.Services.csproj" />
   <Project Path="Tests/Tests.csproj" />
 </Solution>

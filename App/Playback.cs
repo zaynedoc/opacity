@@ -6,7 +6,7 @@ namespace Opal;
 
 internal partial class Shell
 {
-    readonly Library db = new(Program.Root);
+    readonly Library db = new(Program.Root, WmplReader.ReadLive);
     readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromMilliseconds(180) };
     List<Song> songs = new();
     readonly PlaybackQueue<Song> sequence = new();

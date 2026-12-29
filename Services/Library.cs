@@ -4,10 +4,11 @@ namespace Opal;
 internal sealed partial class Library
 {
     public readonly string Root;
-    static Library() => SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
+    readonly Action<ImportData, Action<string>>? liveReader;
     static readonly JsonSerializerOptions Options = new() { IncludeFields = true, IgnoreReadOnlyProperties = true };
-    public Library(string root)
+    public Library(string root, Action<ImportData, Action<string>>? liveReader = null)
     {
+        this.liveReader = liveReader;
         Directory.CreateDirectory(root);
         Root = root;
         using var db = Open();
@@ -143,7 +144,10 @@ internal sealed partial class Library
         if (archive.Length > 0)
             data.ReadArchive(archive);
         if (live)
-            data.ReadLive(progress);
+        {
+            if (liveReader == null) throw new PlatformNotSupportedException("Live WMPL import requires Windows.");
+            liveReader(data, progress);
+        }
         if (folder.Length > 0)
             data.ReadFolder(folder);
         var tracks = data.Scan(Root, progress).ToArray();

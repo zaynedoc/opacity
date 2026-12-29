@@ -1,0 +1,49 @@
+using Opal;
+
+internal static class PortableChecks
+{
+    public static void Run(string root, Action<bool, string> check)
+    {
+        var q = new PlaybackQueue<string>();
+        check(q.Advance(null, true) == null, "empty queue does not advance");
+        q.Reset(["a"], ["b", "c", "b"], false);
+        check(q.Peek("x", false) == "b" && q.Jump("x", 2) == "b" &&
+            q.Past.SequenceEqual(["a", "x", "b", "c"]) && q.Upcoming.Count == 0,
+            "jump preserves skipped occurrences");
+        check(q.Advance("b", false) == null && q.Advance("b", true) == "a" &&
+            q.Upcoming.SequenceEqual(["x", "b", "c", "b"]), "repeat wraps at original beginning");
+        check(q.Previous("a", true) == "b" && q.Upcoming.Count == 0 &&
+            q.Past.SequenceEqual(["a", "x", "b", "c"]), "previous wraps behind first track");
+        q.Reset([], [], false);
+        check(q.Advance("one", true) == "one" && q.Previous("one", false) == "one",
+            "one track repeats without growing the queue");
+        q.Reset([], ["x", "y", "z"], true);
+        q.RestoreOrder();
+        check(q.Upcoming.SequenceEqual(["x", "y", "z"]), "unshuffle restores queue order");
+        string[] source = ["a", "b", "b"];
+        var first = q.StartShuffled(source);
+        check(q.Upcoming.Append(first).Order().SequenceEqual(source) && source.SequenceEqual(["a", "b", "b"]),
+            "playlist shuffle preserves occurrences and original list");
+
+        var path = Path.Combine(root, "fake-wmpl");
+        var row = new SourceRow(Path.Combine(path, "absent.wav"), "Title", "Artist", "Album", "4", 7);
+        var db = new Library(path, (batch, _) =>
+        {
+            batch.Observe(new Snapshot(DateTimeOffset.UnixEpoch, [row]));
+            batch.Playlists["Legacy"] = [row.Key, row.Key];
+        });
+        for (int i = 0; i < 2; i++) db.Import("", true, "", _ => { });
+        check(db.Load().Single().Imported == 7 && Mix.Read(db).Single().Keys.SequenceEqual([row.Key, row.Key]),
+            "injected legacy refresh remains idempotent with duplicate entries");
+        try
+        {
+            new Library(path).Import("", true, "", _ => { });
+            throw new Exception("Live import without a provider succeeded");
+        }
+        catch (PlatformNotSupportedException) { }
+        check(db.Load().Single().Plays == 7, "unavailable live provider preserves history");
+        var csv = Path.Combine(path, "tracks.csv");
+        Csv.Export(csv, db.Load());
+        check(File.ReadAllLines(csv).Length == 2, "portable CSV includes offline track");
+    }
+}

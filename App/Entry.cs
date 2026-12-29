@@ -15,7 +15,6 @@ global using static Opal.Ui;
 using System.Windows.Shell;
 using Windows.Media.Core;
 using Player = Windows.Media.Playback.MediaPlayer;
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Tests")]
 namespace Opal;
 
 internal static class Program
@@ -25,6 +24,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
         Directory.CreateDirectory(Root);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => File.AppendAllText(Path.Combine(Root, "failure.log"), e.ExceptionObject + "\n");
         var app = new Application();

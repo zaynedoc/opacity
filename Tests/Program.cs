@@ -4,7 +4,11 @@ if (args is ["--prepare-release", var root])
     ReleaseFixtures.Create(root);
     return;
 }
-var lib = new Library(args[0]);
+Action<ImportData, Action<string>>? liveReader = null;
+#if WMPL
+if (OperatingSystem.IsWindows()) liveReader = WmplReader.ReadLive;
+#endif
+var lib = new Library(args[0], liveReader);
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); Console.WriteLine("OK " + name); }
 if (args.Length > 1)
 {
@@ -198,6 +202,7 @@ if (Environment.GetEnvironmentVariable("OPACITY_TEST_MB") is string cache)
     var results = await mb.Search("", "", release.Barcode, default);
     Check(results.Any(r => r.Id == release.Id), "barcode result");
 }
+PortableChecks.Run(args[0], Check);
 ArtworkChecks.Run(store, Check);
 await MusicBrainzChecks.Run(args[0], Check);
 await RelocationChecks.Run(args[0], Check);
