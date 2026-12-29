@@ -1,0 +1,148 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Opacity.Desktop" x:Class="Opacity.Desktop.MainWindow"
+        Title="Opacity Wrap · Listening preview" Icon="/Mark.ico" Width="1120" Height="766"
+        MinWidth="850" MinHeight="540" WindowStartupLocation="CenterScreen"
+        FontFamily="avares://Opacity.Desktop/Fonts#Opal Sans, Yu Gothic UI, Noto Sans CJK JP, sans-serif"
+        Background="{DynamicResource CanvasColor}" Foreground="{DynamicResource Ink}" FontSize="14">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="CanvasColor">#111215</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#F4F5F8</SolidColorBrush>
+          <SolidColorBrush x:Key="Secondary">#B8BDC7</SolidColorBrush>
+          <SolidColorBrush x:Key="LineColor">#353946</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">#232428</SolidColorBrush>
+          <SolidColorBrush x:Key="Field">#272B34</SolidColorBrush>
+          <SolidColorBrush x:Key="FocusColor">#B7CCFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Marked">#29364D</SolidColorBrush>
+          <SolidColorBrush x:Key="Dialog">#1D2025</SolidColorBrush>
+          <SolidColorBrush x:Key="Glass">#17FFFFFF</SolidColorBrush>
+          <LinearGradientBrush x:Key="Stage" StartPoint="0%,0%" EndPoint="62%,96%">
+            <GradientStop Color="#1E2C41" Offset="0"/><GradientStop Color="#111215" Offset="1"/>
+          </LinearGradientBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="CanvasColor">#F0F2F6</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#192232</SolidColorBrush>
+          <SolidColorBrush x:Key="Secondary">#505D70</SolidColorBrush>
+          <SolidColorBrush x:Key="LineColor">#C9D0DC</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">White</SolidColorBrush>
+          <SolidColorBrush x:Key="Field">White</SolidColorBrush>
+          <SolidColorBrush x:Key="FocusColor">#2957A6</SolidColorBrush>
+          <SolidColorBrush x:Key="Marked">#DBE7FC</SolidColorBrush>
+          <SolidColorBrush x:Key="Dialog">White</SolidColorBrush>
+          <SolidColorBrush x:Key="Glass">#17213864</SolidColorBrush>
+          <LinearGradientBrush x:Key="Stage" StartPoint="0%,0%" EndPoint="62%,96%">
+            <GradientStop Color="#CADBF5" Offset="0"/><GradientStop Color="#F5F7FA" Offset="1"/>
+          </LinearGradientBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Window.Styles>
+    <Style Selector="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style>
+    <Style Selector="TextBlock.sub"><Setter Property="Foreground" Value="{DynamicResource Secondary}"/><Setter Property="FontSize" Value="13"/></Style>
+    <Style Selector="TextBlock.head"><Setter Property="FontSize" Value="27"/><Setter Property="FontWeight" Value="Bold"/></Style>
+    <Style Selector="Button">
+      <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="BorderThickness" Value="0"/><Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Padding" Value="8,5"/><Setter Property="MinHeight" Value="32"/>
+    </Style>
+    <Style Selector="Button.major"><Setter Property="Background" Value="{DynamicResource Ink}"/><Setter Property="Foreground" Value="{DynamicResource CanvasColor}"/></Style>
+    <Style Selector="Button.major PathIcon"><Setter Property="Foreground" Value="{DynamicResource CanvasColor}"/></Style>
+    <Style Selector="Button.outline"><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource LineColor}"/><Setter Property="Padding" Value="15,6"/></Style>
+    <Style Selector="Button.icon"><Setter Property="Width" Value="36"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="0"/></Style>
+    <Style Selector="Slider">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Background" Value="{DynamicResource LineColor}"/>
+    </Style>
+    <Style Selector="Slider /template/ Thumb"><Setter Property="Width" Value="12"/><Setter Property="Height" Value="12"/><Setter Property="Background" Value="{DynamicResource Ink}"/></Style>
+    <Style Selector="PathIcon"><Setter Property="Width" Value="17"/><Setter Property="Height" Value="17"/></Style>
+    <Style Selector="ListBox"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="BorderThickness" Value="0"/></Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="12,5"/><Setter Property="Height" Value="48"/>
+      <Setter Property="CornerRadius" Value="6"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Marked}"/></Style>
+    <Style Selector="ListBoxItem:selected TextBlock.title"><Setter Property="Foreground" Value="{DynamicResource FocusColor}"/></Style>
+    <Style Selector="Border.cover"><Setter Property="Background" Value="{DynamicResource LineColor}"/><Setter Property="CornerRadius" Value="4"/></Style>
+    <Style Selector="Border.cover PathIcon"><Setter Property="Width" Value="13"/><Setter Property="Height" Value="13"/><Setter Property="Foreground" Value="{DynamicResource Secondary}"/><Setter Property="Data" Value="M10,0 A10,10 0 1 1 9.99,0 Z M10,1.5 A8.5,8.5 0 1 0 10.01,1.5 Z M5,9 L6,8 L10,12 L14,8 L15,9 L10,14 Z"/></Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Glass}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style Selector="Button.major:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FocusColor}"/>
+      <Setter Property="Foreground" Value="{DynamicResource CanvasColor}"/>
+    </Style>
+    <Style Selector="Button.tab">
+      <Setter Property="Foreground" Value="{DynamicResource Secondary}"/><Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="FontSize" Value="15"/><Setter Property="Padding" Value="1,6"/><Setter Property="CornerRadius" Value="0"/>
+    </Style>
+    <Style Selector="Button.current">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource FocusColor}"/><Setter Property="BorderThickness" Value="0,0,0,2"/>
+    </Style>
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="CornerRadius" Value="12"/>
+    </Style>
+    <Style Selector="Border.rule"><Setter Property="Background" Value="{DynamicResource LineColor}"/></Style>
+    <Style Selector="Border.mini"><Setter Property="Background" Value="{DynamicResource Card}"/></Style>
+    <Style Selector="ListBox.queue ListBoxItem"><Setter Property="Height" Value="62"/></Style>
+    <Style Selector="ListBox.tiles ListBoxItem">
+      <Setter Property="Height" Value="NaN"/><Setter Property="Padding" Value="0"/>
+      <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style Selector="ListBox.tiles ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border.elapsed"><Setter Property="Background" Value="{DynamicResource Ink}"/></Style>
+    <Style Selector="Border.play"><Setter Property="Background" Value="{DynamicResource Ink}"/></Style>
+    <Style Selector="PathIcon.invert"><Setter Property="Foreground" Value="{DynamicResource CanvasColor}"/></Style>
+    <Style Selector="TextBlock.link"><Setter Property="TextDecorations" Value="Underline"/></Style>
+  </Window.Styles>
+  <Grid RowDefinitions="46,*" Background="{DynamicResource CanvasColor}">
+    <Grid ColumnDefinitions="*,432,*" Margin="6,0">
+      <StackPanel x:Name="Nav" Orientation="Horizontal" Spacing="2"/>
+      <Grid Grid.Column="1" ColumnDefinitions="36,36,*">
+        <StackPanel x:Name="Trail" Grid.ColumnSpan="2" Orientation="Horizontal"/>
+        <Border Grid.Column="2" Background="{DynamicResource Field}" CornerRadius="9" Margin="3,5,0,5">
+          <Grid ColumnDefinitions="38,*">
+            <PathIcon Width="14" Height="14" Foreground="{DynamicResource Secondary}" Data="M9,0 A9,9 0 1 1 8.99,0 Z M9,2 A7,7 0 1 0 9.01,2 Z M15,17 L17,15 L23,21 L21,23 Z"/>
+            <TextBox x:Name="SearchBox" Grid.Column="1" PlaceholderText="Search library" PlaceholderForeground="{DynamicResource Secondary}" BorderThickness="0" CornerRadius="8" Background="Transparent" VerticalContentAlignment="Center" Padding="2,0" AutomationProperties.Name="Search library"/>
+          </Grid>
+        </Border>
+      </Grid>
+      <Button Grid.Column="2" x:Name="AddFolder" HorizontalAlignment="Right" Margin="0,0,12,0" FontSize="13">+ Add folder</Button>
+    </Grid>
+    <Grid Grid.Row="1" x:Name="Browse" MaxWidth="1420" Margin="31,20,31,20" RowDefinitions="Auto,*">
+      <Border x:Name="Mini" Classes="mini" Height="72">
+        <Grid RowDefinitions="*,3">
+          <Grid ColumnDefinitions="*,Auto,*" Margin="9,0">
+            <Button x:Name="Current" HorizontalContentAlignment="Stretch" Padding="0">
+              <Grid ColumnDefinitions="52,*" ColumnSpacing="8">
+                <ContentControl x:Name="MiniCover" Width="52" Height="52"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock x:Name="MiniTitle" FontSize="15" FontWeight="Medium"/><TextBlock x:Name="MiniArtist" Classes="sub"/>
+                </StackPanel>
+              </Grid>
+            </Button>
+            <ContentControl Grid.Column="1" x:Name="SmallTransport" VerticalAlignment="Center"/>
+            <ContentControl Grid.Column="2" x:Name="SmallOptions" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </Grid>
+          <ContentControl x:Name="MiniBar" Grid.Row="1" HorizontalContentAlignment="Stretch"/>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1" x:Name="PageArea" Margin="0,24,0,0"/>
+    </Grid>
+    <Border Grid.Row="1" x:Name="Full" Background="{DynamicResource Stage}" IsVisible="False" Padding="31,20">
+      <Grid x:Name="FullGrid" MaxWidth="1420"/>
+    </Border>
+    <Border x:Name="Notice" Grid.RowSpan="2" Background="{DynamicResource Dialog}" BorderBrush="{DynamicResource LineColor}"
+      BorderThickness="1" IsVisible="False" CornerRadius="9" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="18" Padding="17,10" MaxWidth="710">
+      <TextBlock x:Name="Message" TextWrapping="Wrap" TextTrimming="None"/>
+    </Border>
+  </Grid>
+</Window>

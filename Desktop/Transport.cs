@@ -1,0 +1,227 @@
+using Avalonia.Automation;
+
+namespace Opacity.Desktop;
+
+internal sealed partial class MainWindow
+{
+    readonly List<Action> transportRefresh = [];
+    readonly List<Action> largeRefresh = [];
+    bool settingMeters;
+    int revision = -1;
+    Song? showing;
+    string? failure;
+
+    void Run(Action operation)
+    {
+        int count = player.Completions;
+        try { operation(); }
+        catch (Exception ex)
+        {
+            failure = ex.Message;
+            Notify(ex.Message);
+            Console.Error.WriteLine(ex);
+        }
+        if (count != player.Completions && page.Name is "History" or "Home" or "Top") ShowPage();
+        Refresh();
+    }
+
+    void Refresh()
+    {
+        bool changed = player.Revision != revision;
+        revision = player.Revision;
+        var current = player.Current;
+        if (showing != current)
+        {
+            showing = current;
+            Mini.IsVisible = current != null;
+            MiniCover.Content = Cover(current?.Cover, 52);
+            MiniTitle.Text = current?.Title;
+            MiniArtist.Text = current?.Artist;
+            if (activeRows?.ItemsSource is Song[] rows && current != null && rows.Contains(current))
+                activeRows.SelectedItem = current;
+        }
+        if (Full.IsVisible && changed) FullPlayer();
+        settingMeters = true;
+        try
+        {
+            foreach (var update in transportRefresh) update();
+            if (Full.IsVisible) foreach (var update in largeRefresh) update();
+        }
+        finally { settingMeters = false; }
+        if (player.Playing && !clock.IsEnabled) clock.Start();
+        if (!player.Playing) clock.Stop();
+    }
+
+    void Watch(bool large, Action update) => (large ? largeRefresh : transportRefresh).Add(update);
+
+    Control Transport(bool large)
+    {
+        var shuffle = ButtonOf(Icon(1, large ? 22 : 17), () => Run(player.Shuffle), "icon", "Shuffle");
+        var prev = ButtonOf(Icon(2, large ? 37 : 29), () => Run(player.Previous), "icon", "Previous");
+        var next = ButtonOf(Icon(4, large ? 37 : 29), () => Run(player.Next), "icon", "Next");
+        var repeat = ButtonOf(Icon(5, large ? 20 : 15), () => Run(() => player.Repeat = !player.Repeat), "icon", "Repeat list");
+        var toggle = ButtonOf(null!, () => Run(player.Toggle), "icon", "Play or pause");
+        int size = large ? 60 : 36;
+        toggle.Width = toggle.Height = size;
+        var symbol = new PathIcon { Width = large ? 21 : 14, Height = large ? 22 : 15 };
+        if (large)
+        {
+            toggle.CornerRadius = new(30);
+            symbol.Classes.Add("invert");
+            toggle.Content = new Border { Width = 60, Height = 60, CornerRadius = new(30), Child = symbol }.Style("play");
+        }
+        else toggle.Content = symbol;
+        var play = Geometry.Parse("M0 0 L14 8 L0 16 Z");
+        var pause = Geometry.Parse("M0 0H5V16H0Z M9 0H14V16H9Z");
+        Watch(large, () =>
+        {
+            symbol.Data = player.Playing ? pause : play;
+            shuffle.Opacity = player.Shuffled ? 1 : .45;
+            repeat.Opacity = player.Repeat ? 1 : .45;
+        });
+        var group = Line(large ? 15 : 5, shuffle, prev, toggle, next, repeat);
+        group.HorizontalAlignment = HorizontalAlignment.Center;
+        return group;
+    }
+
+    Control Meter(bool large, bool mini = false, bool volume = false)
+    {
+        var layer = GridOf();
+        layer.Height = mini ? 3 : 20;
+        if (volume) layer.Width = 73;
+        var rail = layer.Put(new Border { Height = 3, CornerRadius = new(2) }.Style("rule"));
+        var fill = layer.Put(new Border { Height = 3, CornerRadius = new(2), HorizontalAlignment = HorizontalAlignment.Left }.Style("elapsed"));
+        var thumb = layer.Put(new Border { Height = 9, Width = 9, CornerRadius = new(5), HorizontalAlignment = HorizontalAlignment.Left }.Style("elapsed"));
+        thumb.IsVisible = large && !volume;
+        var slider = layer.Put(new Slider
+        {
+            Maximum = 1, Minimum = 0, SmallChange = .03, LargeChange = .1,
+            Opacity = .001, MinHeight = 0, Height = layer.Height
+        });
+        AutomationProperties.SetName(slider, volume ? "Volume" : "Playback position");
+        slider.ValueChanged += (_, _) =>
+        {
+            if (settingMeters) return;
+            if (volume) Run(() => player.SetVolume((int)Math.Round(slider.Value * 100)));
+            else Run(() => player.Seek(slider.Value * player.Duration));
+        };
+        void Draw()
+        {
+            double ratio = volume ? (player.Muted ? 0 : player.Volume / 100d)
+                : Math.Clamp(player.Position / Math.Max(.001, player.Duration), 0, 1);
+            slider.IsEnabled = volume || player.Active;
+            slider.Value = ratio;
+            fill.Width = rail.Bounds.Width * ratio;
+            thumb.Margin = new(Math.Max(0, rail.Bounds.Width - 9) * ratio, 0, 0, 0);
+        }
+        layer.SizeChanged += (_, _) =>
+        {
+            var was = settingMeters;
+            settingMeters = true;
+            try { Draw(); } finally { settingMeters = was; }
+        };
+        Watch(large, Draw);
+        return layer;
+    }
+
+    static void Menu(Button anchor, params (string Label, Action Run)[] items)
+    {
+        var menu = new ContextMenu();
+        foreach (var (label, action) in items)
+        {
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        menu.Open(anchor);
+    }
+
+    Control Options(bool large)
+    {
+        Button options = null!;
+        options = ButtonOf(Icon(22, 19), () => Menu(options,
+            ("Save queue as playlist…", () => SaveList(WithCurrent())),
+            ("Add music folder…", async () => await ChooseFolder()),
+            ("Return home", () => Go("Home")),
+            ("Clear upcoming tracks", () => Run(player.Clear)),
+            ("Reset volume to 35%", () => Run(() => player.SetVolume(35))),
+            ("Stop playback", () => Run(player.Stop))), "icon", "Playback options");
+        var mute = ButtonOf(Icon(23, 23), () => Run(player.Mute), "icon", "Mute");
+        var queue = ButtonOf(Icon(24, 19), () => Go(page.Name == "Queue" ? "Now" : "Queue"), "icon", "Up next");
+        Watch(large, () =>
+        {
+            mute.Opacity = player.Muted || player.Volume == 0 ? .4 : 1;
+            queue.Opacity = page.Name == "Queue" ? 1 : .5;
+        });
+        options.Opacity = .55;
+        var controls = Line(1, options, mute, Meter(large, volume: true), queue);
+        controls.HorizontalAlignment = HorizontalAlignment.Center;
+        return controls;
+    }
+
+    Song[] WithCurrent() => player.Current is Song s ? [s, .. player.Upcoming] : [];
+
+    void FullPlayer()
+    {
+        largeRefresh.Clear();
+        FullGrid.Children.Clear();
+        bool queue = page.Name == "Queue";
+        var song = player.Current;
+        var group = FullGrid.Put(GridOf(queue ? "2*,3*" : "52*,48*"));
+        group.ColumnSpacing = queue ? 42 : 56;
+        var art = new Viewbox { Child = Cover(song?.Cover, 458), MaxWidth = 495, MaxHeight = 495 };
+        var title = Label(song?.Title ?? "Nothing playing", queue ? 27 : 36, true);
+        title.TextAlignment = TextAlignment.Center;
+        var info = Label(song == null ? "" : $"{song.Artist}   ·   {song.Album}", queue ? 15 : 19, false, "sub");
+        info.TextAlignment = TextAlignment.Center;
+        var times = GridOf("*,auto");
+        var elapsed = times.Put(Label("", 13, false, "sub"));
+        var duration = times.Put(Label("", 13, false, "sub"), 1);
+        Watch(true, () => { elapsed.Text = Time(player.Position); duration.Text = Time(player.Duration); });
+        var controls = Stack(queue ? 7 : 14, title, info, Stack(0, Meter(true), times), Transport(true), Options(true));
+        controls.VerticalAlignment = VerticalAlignment.Center;
+        if (!queue)
+        {
+            art.Margin = new(24, 46);
+            controls.Margin = new(0, 0, 24, 0);
+            group.Put(art);
+            group.Put(controls, 1);
+            return;
+        }
+        var left = group.Put(GridOf("*", "*,Auto"));
+        left.Margin = new(0, 22, 0, 18);
+        art.Margin = new(0, 0, 0, 14);
+        left.Put(art);
+        left.Put(controls, 0, 1);
+        var panel = GridOf("*", "Auto,*");
+        group.Put(Panel(panel, 24), 1);
+        var header = panel.Put(GridOf("*,Auto"));
+        header.Put(Label("Up next", 23, true));
+        header.Put(ButtonOf("Clear queue", () => Run(player.Clear)), 1);
+        if (player.Upcoming.Count == 0)
+            panel.Put(Label("Your queue is empty.", 15, false, "sub"), 0, 1).HorizontalAlignment = HorizontalAlignment.Center;
+        else
+        {
+            var list = Rows(player.Upcoming.Select((song, index) => new Slot(song, index)).ToArray(), slot =>
+            {
+                var row = GridOf("47,*,54,36");
+                row.Put(Cover(slot.Track.Cover, 40));
+                row.Put(Stack(1, Label(slot.Track.Title), Label(slot.Track.Artist, 13, false, "sub")), 1);
+                row.Put(Label(Time(slot.Track.Seconds), 13, false, "sub"), 2);
+                int i = slot.Index;
+                Button dots = null!;
+                dots = ButtonOf("···", () => Menu(dots,
+                    ("Play now", () => Run(() => player.Jump(i))),
+                    ("Move up", () => Run(() => player.Move(i, -1))),
+                    ("Move down", () => Run(() => player.Move(i, 1))),
+                    ("Remove", () => Run(() => player.Move(i, 0)))), "icon", "Queue options");
+                row.Put(dots, 3);
+                return row;
+            }, index => Run(() => player.Jump(index)));
+            list.Classes.Add("queue");
+            panel.Put(list, 0, 1);
+        }
+    }
+
+    sealed record Slot(Song Track, int Index);
+}

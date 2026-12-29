@@ -7,6 +7,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Opacity" />
     <InternalsVisibleTo Include="Tests" />
+    <InternalsVisibleTo Include="Opacity.Desktop" />
     <ProjectReference Include="../Core/Opacity.Core.csproj" />
     <Compile Include="../App/ArtworkMapping.cs" Link="ArtworkMapping.cs" />
     <PackageReference Include="CUETools.Codecs.FLAKE" Version="1.0.5" />

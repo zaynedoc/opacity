@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DesktopOS Condition="'$(DesktopOS)' == '' and '$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' != 'linux-x64'">windows</DesktopOS>
+    <DesktopOS Condition="'$(DesktopOS)' == ''">linux</DesktopOS>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(DesktopOS)' == 'windows'">net10.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <OutputType Condition="'$(DesktopOS)' == 'windows'">WinExe</OutputType>
+    <ApplicationIcon>../App/Assets/Mark.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>packages.$(DesktopOS).lock.json</NuGetLockFilePath>
+    <DebugType>embedded</DebugType>
+    <Version>0.1.0-preview.1</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Services/Opacity.Services.csproj" />
+    <Compile Include="../Audio/*.cs" Link="Audio/%(Filename)%(Extension)" />
+    <Using Include="Opacity.Audio" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" Condition="'$(DesktopOS)' == 'linux'" />
+    <AvaloniaResource Include="../App/Assets/*.ttf" Link="Fonts/%(Filename)%(Extension)" />
+    <AvaloniaResource Include="../App/Assets/i*.png" Link="Icons/%(Filename)%(Extension)" />
+    <AvaloniaResource Include="../App/Assets/Mark.ico" Link="Mark.ico" />
+    <None Include="../App/Assets/OFL.txt" Link="OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
