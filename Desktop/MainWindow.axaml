@@ -66,6 +66,9 @@
       <Setter Property="CornerRadius" Value="6"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
     <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Marked}"/></Style>
+    <Style Selector="ListBoxItem.picked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Marked}"/><Setter Property="BorderBrush" Value="{DynamicResource FocusColor}"/><Setter Property="BorderThickness" Value="3,0,0,0"/>
+    </Style>
     <Style Selector="ListBoxItem:selected TextBlock.title"><Setter Property="Foreground" Value="{DynamicResource FocusColor}"/></Style>
     <Style Selector="Border.cover"><Setter Property="Background" Value="{DynamicResource LineColor}"/><Setter Property="CornerRadius" Value="4"/></Style>
     <Style Selector="Border.cover PathIcon"><Setter Property="Width" Value="13"/><Setter Property="Height" Value="13"/><Setter Property="Foreground" Value="{DynamicResource Secondary}"/><Setter Property="Data" Value="M10,0 A10,10 0 1 1 9.99,0 Z M10,1.5 A8.5,8.5 0 1 0 10.01,1.5 Z M5,9 L6,8 L10,12 L14,8 L15,9 L10,14 Z"/></Style>
@@ -151,6 +154,13 @@
     <Border Grid.Row="1" x:Name="Full" Background="{DynamicResource Stage}" IsVisible="False" Padding="31,20">
       <Grid x:Name="FullGrid" MaxWidth="1420"/>
     </Border>
+    <Canvas x:Name="DragLayer" Grid.RowSpan="2" IsHitTestVisible="False" IsVisible="False" ClipToBounds="True">
+      <Border x:Name="DragOutline" BorderThickness="2" BorderBrush="{DynamicResource FocusColor}" CornerRadius="6"/>
+      <Border x:Name="DwellMark" Height="3" Classes="accent"/>
+      <Border x:Name="DragBadge" Padding="14,9" MaxWidth="340" CornerRadius="8" Background="{DynamicResource Dialog}" BorderThickness="1" BorderBrush="{DynamicResource LineColor}">
+        <TextBlock x:Name="DragCaption"/>
+      </Border>
+    </Canvas>
     <Border x:Name="Overlay" Grid.RowSpan="2" Background="#95000000" IsVisible="False"
             KeyboardNavigation.TabNavigation="Cycle" Focusable="True" Padding="18"/>
     <Border x:Name="Notice" IsHitTestVisible="False" AutomationProperties.LiveSetting="Polite" Grid.RowSpan="2" Background="{DynamicResource Dialog}" BorderBrush="{DynamicResource LineColor}"

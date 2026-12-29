@@ -71,10 +71,10 @@ internal sealed partial class MainWindow
     Group[] Groups(string kind)
     {
         if (kind == "Playlists")
-            return mixes.Select((mix, i) =>
+            return mixes.Select(mix =>
             {
-                var entries = mix.Keys.Select(key => byId.GetValueOrDefault(key)).OfType<Song>().ToArray();
-                return new Group("Playlist", i.ToString(), mix.Name, TrackCount(entries.Length), entries,
+                var entries = Entries(mix);
+                return new Group("Playlists", mix.Name, mix.Name, TrackCount(entries.Length), entries,
                     string.IsNullOrEmpty(mix.Cover) ? entries.FirstOrDefault()?.Cover : mix.Cover);
             }).ToArray();
         var groups = songs.GroupBy(s => kind == "Artists" ? s.AlbumArtist : kind == "Genres" ? s.Genre : s.AlbumKey)
@@ -97,15 +97,20 @@ internal sealed partial class MainWindow
         var content = Stack(1, image, title, Label(group.Subtitle, 13, false, "sub"));
         content.Width = size;
         var button = ButtonOf(content, () => Go(group.Kind, group.Key), "", group.Name);
+        button.Tag = new Site(group.Name, () => Go(group.Kind, group.Key),
+            () => new(group.Songs, group.Kind == "Playlists" ? mixes.Where(m => m.Name == group.Key).ToArray() : []),
+            Target: group.Kind == "Playlists" ? mixes.FirstOrDefault(m => m.Name == group.Key) : null);
         button.Padding = new(5);
         button.HorizontalAlignment = HorizontalAlignment.Center;
         return button;
     }
 
-    Control Tiles(Group[] items)
+    Control Tiles(Group[] items, int inset = 0)
     {
         if (items.Length == 0) return Panel(Center("No playlists yet", "Use the playback menu to save the current queue as a playlist."));
-        int size = (int)(Math.Min(1420, Math.Max(788, BodyWidth - 62)) / columns) - 17;
+        int width = (int)Math.Min(1420, Math.Max(788, BodyWidth - 62)) - inset;
+        int columns = Math.Clamp(width / 146, 3, 9);
+        int size = width / columns - 17;
         return Rows(items.Chunk(columns).ToArray(), group =>
         {
             var strip = GridOf(string.Join(",", Enumerable.Repeat("*", columns)));
@@ -118,29 +123,26 @@ internal sealed partial class MainWindow
     Control LibraryPage()
     {
         var header = GridOf("Auto,*,Auto");
-        var name = page.Name;
+        var name = page.Name switch { "Artist" => "Artists", "Genre" => "Genres", _ => page.Name };
         if (!Tabs.Contains(name))
         {
             var group = Groups(name + "s").FirstOrDefault(g => g.Key == page.Key);
             if (group == null) return Center("Collection unavailable", "Return to your library to select another collection.");
-            var details = GridOf("104,*,Auto");
-            details.Put(Cover(group.Cover, 90));
-            details.Put(Stack(3, Label(group.Name, 26, true), Label(group.Kind == "Album" ? $"{group.Subtitle}   ·   {TrackCount(group.Songs.Length)}" : group.Subtitle, 14, false, "sub")), 1).VerticalAlignment = VerticalAlignment.Center;
-            details.Put(Line(8, ButtonOf("Play", () => PlayAll(group.Songs), "major"),
-                ButtonOf("Shuffle", () => PlayAll(group.Songs, true), "outline"),
-                ButtonOf("Add to queue", () => Run(() =>
-                {
-                    foreach (var s in group.Songs.Where(x => !x.Missing)) player.Add(s, false);
-                    Notify("Added to Up next.");
-                }), "outline")), 2);
-            return PageWith(details, TrackTable(group.Songs));
+            return AlbumDetail(group);
         }
         tab = name;
         header.MinHeight = 42;
         var title = header.Put(Label("Library", 28, true));
         title.Margin = new(0, 0, 27, 0);
         var tabs = header.Put(Line(19), 1);
-        foreach (var item in Tabs) tabs.Children.Add(ButtonOf(item, () => Go(item), name == item ? "tab current" : "tab"));
+        foreach (var item in Tabs)
+        {
+            var button = ButtonOf(item, () => Go(item), name == item ? "tab current" : "tab");
+            button.Tag = new Site(item, () => Go(item), Picker: item == "Playlists");
+            tabs.Children.Add(button);
+        }
+        if (name == "Playlists") header.Put(ButtonOf("New playlist", () => SaveList([]), "major"), 2);
+        if (name is "Artists" or "Genres" or "Playlists") return PageWith(header, SplitLibrary(name));
         if (name == "Tracks")
         {
             Button order = null!;
@@ -181,16 +183,20 @@ internal sealed partial class MainWindow
     void PlayAll(Song[] tracks, bool shuffle = false)
     {
         int start = Array.FindIndex(tracks, s => !s.Missing);
-        if (start < 0) { Notify("No tracks are available. Reconnect your music folder."); return; }
+        if (start < 0) { MissingDialog(tracks); return; }
+        if (tracks.Any(s => s.Missing)) Notify($"Skipping {tracks.Count(s => s.Missing):N0} unavailable tracks.");
         StartTracks(tracks, start, shuffle);
     }
 
     void StartTracks(Song[] tracks, int index, bool shuffle = false)
     {
+        if ((uint)index >= tracks.Length) return;
+        if (tracks[index].Missing) { MissingDialog([tracks[index]]); return; }
+        RememberQuery();
         Run(() =>
         {
             player.Play(tracks, index, shuffle);
-            playingMix = page.Name == "Playlist" && int.TryParse(page.Key, out var i) ? mixes.ElementAtOrDefault(i) : null;
+            playingMix = activeMix;
             pendingMix = playingMix != null;
         });
     }
@@ -247,75 +253,156 @@ internal sealed partial class MainWindow
         return PageWith(header, TrackTable(matches));
     }
 
-    Control TrackTable(Song[] tracks)
+    Button MissingBadge(Song[] tracks)
+    {
+        int count = tracks.Count(s => s.Missing);
+        var badge = ButtonOf($"{count:N0} offline", () => MissingDialog(tracks), "", "Review unavailable files");
+        badge.IsVisible = count > 0;
+        return badge;
+    }
+
+    Control AlbumDetail(Group group)
+    {
+        var tracks = group.Songs.OrderBy(t => t.GroupRelease != "").ThenBy(t => t.Disc)
+            .ThenBy(t => t.Number).ThenBy(t => t.Title).ToArray();
+        var head = Pair(Label("Album", 28, true), MissingBadge(tracks));
+        int size = (int)Math.Clamp(BodyHeight - 426, 124, 320);
+        var grid = GridOf("296,*");
+        grid.ColumnSpacing = 24;
+        var cover = Cover(group.Cover, Math.Min(290, size));
+        cover.HorizontalAlignment = HorizontalAlignment.Left;
+        var title = Label(group.Name, 24, true);
+        ToolTip.SetTip(title, group.Name);
+        title.Tag = cover.Tag = new Site("", Take: () => new(tracks, []));
+        var artist = ButtonOf(Label(group.Subtitle, 17), () => Go("Artist", group.Songs[0].AlbumArtist), "", group.Subtitle);
+        artist.Padding = new(0);
+        var actions = Line(4, ButtonOf("Play album", () => PlayAll(tracks), "major"),
+            ButtonOf("Shuffle", () => PlayAll(tracks, true), "outline"),
+            ButtonOf("Add to playlist", () => ChooseTargets(new(tracks, [])), "outline"));
+        foreach (var button in actions.Children.OfType<Button>()) button.Padding = new(7, 5);
+        var details = Stack(9, cover, title, artist,
+            Label($"{tracks[0].Genre}   ·   {TrackCount(tracks.Length)}   ·   {Time(tracks.Sum(t => t.Seconds))}", 13, false, "sub"),
+            actions, ButtonOf("Add to queue", () => Run(() =>
+            {
+                foreach (var track in tracks.Where(t => !t.Missing)) player.Add(track, false);
+                Notify("Available tracks added to Up next.");
+            })));
+        grid.Put(new ScrollViewer { Content = details });
+        grid.Put(TrackTable(tracks, album: true), 1);
+        return PageWith(head, grid);
+    }
+
+    Control SplitLibrary(string name)
+    {
+        var groups = Groups(name);
+        if (groups.Length == 0) return Center("No playlists yet", "Choose New playlist to start a collection.");
+        bool playlists = name == "Playlists";
+        var current = groups.FirstOrDefault(g => g.Key == page.Key) ?? groups[0];
+        var grid = GridOf("210,*");
+        grid.ColumnSpacing = 24;
+        var batch = new Choices(groups.Length, "playlists", rows =>
+            new(rows.SelectMany(i => groups[i].Songs).ToArray(), rows.Select(i => mixes[i]).ToArray()));
+        var sidebar = Rows(groups.Select((group, i) => new GroupRow(group, i)).ToArray(), row =>
+        {
+            var g = row.Group;
+            int count = playlists ? g.Songs.Length : g.Songs.DistinctBy(t => t.AlbumKey).Count();
+            var content = Pair(Label(g.Name, 14), Label(count.ToString("N0"), 13, false, "sub"));
+            var button = ButtonOf(content, () => Go(name, g.Key), "", g.Name);
+            button.HorizontalAlignment = button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Padding = new(0);
+            var mix = playlists ? mixes[row.Index] : null;
+            button.Tag = new Site(g.Name, () => Go(name, g.Key),
+                () => playlists ? SelectedBatch(batch, row.Index) : new(g.Songs, []),
+                Target: mix, Group: playlists ? batch : null, Index: row.Index);
+            return button;
+        });
+        if (playlists) sidebar.ContainerPrepared += (_, e) => MarkRow((ListBoxItem)e.Container, batch, e.Index);
+        sidebar.SelectedIndex = Array.IndexOf(groups, current);
+        sidebar.ScrollIntoView(sidebar.SelectedIndex);
+        grid.Put(Panel(sidebar, 8));
+        if (playlists) grid.Put(PlaylistDetail(mixes[sidebar.SelectedIndex]), 1);
+        else
+        {
+            var keys = current.Songs.Select(s => s.AlbumKey).ToHashSet();
+            var albums = Groups("Albums").Where(g => keys.Contains(g.Key)).ToArray();
+            var title = Label(current.Name, 25, true);
+            title.Tag = new Site("", Take: () => new(current.Songs, []));
+            grid.Put(PageWith(Pair(title, Label($"{albums.Length:N0} albums", 14, false, "sub")), Tiles(albums, 234)), 1);
+        }
+        return grid;
+    }
+
+    sealed record GroupRow(Group Group, int Index);
+
+    Control TrackTable(Song[] tracks, Mix? mix = null, bool album = false)
     {
         if (tracks.Length == 0) return Panel(Center("No tracks found", "Try a different artist, album or song title."));
-        const string widths = "46,1.2*,*,*,50,36";
-        var table = GridOf("*", "40,*");
-        var header = table.Put(GridOf(widths));
-        header.Margin = new(12, 0, 22, 0);
-        int col = 0;
-        foreach (var heading in new[] { "Title", "Artist", "Album", "Length" })
-            header.Put(Label(heading, 12, false, "sub"), ++col);
-        table.Put(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom }.Style("rule"));
-        void Play(int index) => StartTracks(tracks, index);
-        var list = Rows(tracks, song =>
+        bool headerVisible = mix == null && page.Name != "Search";
+        var widths = (mix == null ? "0," : "24,") + (album ? "40,1.2*,*,0,56,36" : "46,1.2*,*,*,56,36");
+        var table = GridOf("*", headerVisible ? "40,*" : "0,*");
+        if (headerVisible)
         {
+            var header = table.Put(GridOf(widths));
+            header.Margin = new(12, 0, 22, 0);
+            int col = 0;
+            foreach (var heading in album ? new[] { "#", "Display title", "Title", "", "Length" } :
+                ["", "Title", "Artist", "Album", "Length"])
+                header.Put(Label(heading, 12, false, "sub"), ++col);
+            table.Put(new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom }.Style("rule"));
+        }
+        void Play(int index) => StartTracks(tracks, index);
+        var choices = new Choices(tracks.Length, "tracks", rows =>
+            new(rows.Select(i => tracks[i]).ToArray(), mix == null ? [] : [mix]));
+        trackChoices = choices;
+        var list = Rows(tracks.Select((s, i) => new Slot(s, i)).ToArray(), slot =>
+        {
+            var song = slot.Track;
+            int index = slot.Index;
             var row = GridOf(widths);
             row.Margin = new(0, 0, 7, 0);
-            row.Put(Cover(song.Cover, 34)).HorizontalAlignment = HorizontalAlignment.Left;
-            row.Put(Label(song.Title).Style("title"), 1).Margin = new(0, 0, 9, 0);
-            row.Put(Label(song.Artist, 13, false, "sub"), 2).Margin = new(0, 0, 9, 0);
-            row.Put(Label(song.Album, 13, false, "sub"), 3).Margin = new(0, 0, 9, 0);
-            row.Put(Label(song.Missing ? "Offline" : Time(song.Seconds), 13, false, "sub"), 4);
-            if (song.Missing) row.Opacity = .6;
+            if (mix != null) row.Put(Label("⠿", 15, false, "sub"));
+            row.Put(album ? (Control)Label(song.Number > 0 ? song.Number.ToString() : (index + 1).ToString(), 13, false, "sub") :
+                Cover(song.Cover, 34), 1).HorizontalAlignment = HorizontalAlignment.Left;
+            row.Put(Label(song.Title).Style("title"), 2).Margin = new(0, 0, 9, 0);
+            row.Put(Label(album ? song.Original : song.Artist, 13, false, "sub"), 3).Margin = new(0, 0, 9, 0);
+            if (!album) row.Put(Label(song.Album, 13, false, "sub"), 4).Margin = new(0, 0, 9, 0);
+            row.Put(Label(song.Missing ? "Offline" : Time(song.Seconds), 13, false, "sub"), 5);
+            if (song.Missing) row.Opacity = .65;
             Button dots = null!;
             dots = ButtonOf(Icon(37, 17), () =>
             {
-                var container = dots.FindAncestorOfType<ListBoxItem>();
-                int index = container == null ? -1 : activeRows?.IndexFromContainer(container) ?? -1;
-                Menu(dots, ("Play", () => Play(index)),
+                var options = new List<(string, Action)>
+                {
+                    ("Play", () => Play(index)),
                     ("Play next", () => Run(() => player.Add(song, true))),
                     ("Add to queue", () => Run(() => player.Add(song, false))),
-                    ("Save as playlist…", () => SaveList([song])),
-                    ("View album", () => Go("Album", song.AlbumKey)));
-            }, "icon", "Track options");
-            dots.Opacity = .55;
-            row.Put(dots, 5);
+                    ("Select tracks", () => ToggleRow(choices, index, false)),
+                    ("Add to playlist…", () => ChooseTargets(SelectedBatch(choices, index))),
+                    ("View album", () => Go("Album", song.AlbumKey)),
+                    ("Listening history", () => Go("History", "Tracks/" + song.Id))
+                };
+                if (song.Missing) options.Insert(0, ("Locate file…", () => MissingDialog([song])));
+                if (mix != null)
+                {
+                    options.Add(("Move up", () => MoveEntries(mix, new(), index, index - 1)));
+                    options.Add(("Move down", () => MoveEntries(mix, new(), index, index + 1)));
+                    options.Add(("Remove from playlist", () => RemoveEntries(mix, [index])));
+                }
+                Menu(dots, options.ToArray());
+            }, "icon", "Track options · " + song.Title);
+            dots.Opacity = .65;
+            row.Put(dots, 6);
+            row.Background = Brushes.Transparent;
+            row.Tag = new Site("", Take: () => SelectedBatch(choices, index), Group: choices, Index: index, Order: mix);
+            Avalonia.Automation.AutomationProperties.SetName(row, song.Title + " · " + song.Artist + (song.Missing ? " · Offline" : ""));
             return row;
         }, Play);
         activeRows = list;
-        if (player.Current != null && tracks.Contains(player.Current)) list.SelectedItem = player.Current;
+        list.ContainerPrepared += (_, e) => MarkRow((ListBoxItem)e.Container, choices, e.Index);
+        if (player.Current != null) list.SelectedIndex = Array.IndexOf(tracks, player.Current);
         table.Put(list, 0, 1);
         var panel = Panel(table);
-        panel.Padding = new(17, 0, 14, 10);
+        panel.Padding = new(mix == null ? 17 : 8, headerVisible ? 0 : 10, 12, 10);
         return panel;
-    }
-
-    async void SaveList(Song[] tracks)
-    {
-        if (tracks.Length == 0) return;
-        var input = new TextBox { PlaceholderText = "Playlist name", MaxLength = 128 };
-        var dialog = new Window
-        {
-            Title = "New playlist", Width = 410, Height = 194, CanResize = false, FontFamily = FontFamily,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground
-        };
-        var buttons = Line(8, ButtonOf("Cancel", () => dialog.Close()), ButtonOf("Save playlist", () => dialog.Close(input.Text)));
-        buttons.HorizontalAlignment = HorizontalAlignment.Right;
-        dialog.Content = new Border { Padding = new(22), Child = Stack(13, Label($"Save {TrackCount(tracks.Length)}", 19, true), input, buttons) };
-        dialog.Opened += (_, _) => input.Focus();
-        var name = (await dialog.ShowDialog<string?>(this))?.Trim();
-        if (string.IsNullOrEmpty(name)) return;
-        if (mixes.Any(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) { Notify("That playlist name is already in use."); return; }
-        Run(() =>
-        {
-            var all = Mix.Read(db);
-            var mix = new Mix { Name = name, Keys = tracks.Select(s => s.Id).ToList(), Edited = true };
-            all.Add(mix);
-            db.Put("mixes", all);
-            mixes.Add(mix);
-            Go("Playlists");
-        });
     }
 }

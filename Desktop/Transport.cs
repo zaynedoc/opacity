@@ -47,12 +47,12 @@ internal sealed partial class MainWindow
         if (showing != current)
         {
             showing = current;
-            Mini.IsVisible = current != null;
+            Mini.IsVisible = selection == null;
             MiniCover.Content = Cover(current?.Cover, 52);
             MiniTitle.Text = current?.Title;
             MiniArtist.Text = current?.Artist;
-            if (activeRows?.ItemsSource is Song[] rows && current != null && rows.Contains(current))
-                activeRows.SelectedItem = current;
+            if (selection == null && activeRows?.ItemsSource is Slot[] rows && current != null)
+                activeRows.SelectedIndex = Array.FindIndex(rows, s => s.Track == current);
         }
         if (Full.IsVisible && changed) FullPlayer();
         settingMeters = true;

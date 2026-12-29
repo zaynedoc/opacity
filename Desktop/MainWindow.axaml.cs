@@ -43,6 +43,7 @@ internal sealed partial class MainWindow : Window
         nextPage = ButtonOf(Glyph("M2,12 H24 M15,3 L24,12 L15,21"), () => Travel(forward, back), "icon", "Forward");
         Trail.Children.Add(previousPage);
         Trail.Children.Add(nextPage);
+        ConnectDrag();
         SearchHistory.Click += (_, _) => RecentSearches();
         SearchBox.KeyDown += (_, e) =>
         {
@@ -77,6 +78,7 @@ internal sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             closed = true;
+            EndDrag();
             clock.Stop();
             noticeTimer.Stop();
             player.Dispose();
@@ -217,6 +219,9 @@ internal sealed partial class MainWindow : Window
 
     void ShowPage()
     {
+        ClearSelection();
+        activeMix = null;
+        trackChoices = null;
         generation++;
         columns = Math.Clamp((int)((BodyWidth - 62) / 153), 4, 9);
         activeRows = null;
@@ -261,6 +266,7 @@ internal sealed partial class MainWindow : Window
             if (e.Key == Key.Escape) { Dismiss(); e.Handled = true; }
             return;
         }
+        if (SelectionKey(e)) { e.Handled = true; return; }
         bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         if (ctrl && e.Key is Key.Add or Key.OemPlus) SetZoom(zoom + 5);
         else if (ctrl && e.Key is Key.Subtract or Key.OemMinus) SetZoom(zoom - 5);
