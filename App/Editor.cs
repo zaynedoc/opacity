@@ -267,6 +267,21 @@ internal partial class Shell
             images.Clear();
             LoadLibrary();
             detail = songs.First(s => s.Id == album.Rows[0].Song.Id).AlbumKey;
+            if (assets.ApplicationId != "")
+            {
+                // A Discord preference failure must never turn a successful tag save into a failed save.
+                try
+                {
+                    var ids = album.Rows.Select(r => r.Song.Id).ToHashSet();
+                    var next = assets.AfterEdit(album.Rows.Select(r => r.Song), songs.Where(s => ids.Contains(s.Id)));
+                    if (next != assets)
+                    {
+                        db.Put("discord", next);
+                        assets = next;
+                    }
+                }
+                catch (Exception) { Info("Metadata saved. Check the Discord artwork mapping in Settings."); }
+            }
         }
         catch (Exception e) { Info("Could not complete the save. " + e.Message); }
         finally { saving = false; header.IsEnabled = true; Render(); }

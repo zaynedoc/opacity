@@ -24,7 +24,11 @@ Version 0.5.2 for Windows x64. Open Opacity.exe to use the standalone player. Wi
 2. Open **Manage artwork** and search for an album, use the current track, or create a mapping manually. With an application ID set, **Discord artwork** is also available on the album page and in **Rip complete**.
 3. **Open Art Assets** opens the Discord Developer Portal. Upload the cover to that application, then enter the saved asset key in Opacity. An image filename such as `Bunka.png` becomes `bunka`. If you renamed it in Discord, use the key shown there.
 
-Opacity matches the album artist and title, ignoring case and repeated whitespace. The track artist is used only when the album artist is empty. Unmapped albums use `wmp_empty` if you uploaded that fallback. Mappings are local to each application ID. Removing one leaves both the audio files and the Discord upload untouched. The preview uses local artwork. Discord resolves the saved key.
+Saving artwork for an album with a MusicBrainz release ID links the key to that edition across discs, alternate credits and title changes. Search **Manage artwork** by release ID to distinguish editions. **Use default** stages the `wmp_empty` key for that album. Choose **Save** to confirm. **Reset to automatic** removes a release override and restores any shared rule.
+
+Older Wrap rules and manually entered artist/title pairs still work. Opacity matches both album artist and title, ignoring case and repeated whitespace. It uses track artist only if the album artist is empty. **Edit name mapping** changes the shared rule for all editions that inherit it. When you rename a release in the metadata editor, Opacity keeps an unambiguous existing match if the release ID stays the same and the new name has no rule.
+
+Mappings are local to each Discord application ID. Changing them leaves your audio files and Discord uploads untouched. The preview shows local artwork. Discord resolves the saved key. Upload a fallback image named `wmp_empty` if you want one for unmatched albums.
 
 ## Copy music to playlists
 

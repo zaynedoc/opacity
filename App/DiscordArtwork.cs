@@ -8,16 +8,16 @@ internal partial class Shell
         var library = songs.Select(s => (album: Mapping.For(s), song: s))
             .DistinctBy(x => x.album.Identity, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(x => x.album.Identity, x => x.song, StringComparer.OrdinalIgnoreCase);
-        var albums = assets.AlbumArtMappings.Concat(library.Values.Select(Mapping.For))
-            .DistinctBy(m => m.Identity, StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(m => m.AssetKey != "").ThenBy(m => m.AlbumArtist).ThenBy(m => m.AlbumTitle).ToArray();
+        var albums = assets.Rows(library.Values.Select(Mapping.For));
+        var duplicates = albums.GroupBy(m => m.NameIdentity, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var searchBox = Field(filter);
         var panel = new Grid { Height = Math.Clamp(frame.ActualHeight - 310, 150, 390) };
         void Back() => DiscordArtwork(searchBox.Text);
         void ShowAlbums()
         {
             string query = searchBox.Text.Trim();
-            var rows = albums.Where(m => $"{m.AlbumArtist} {m.AlbumTitle} {m.AssetKey}".Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var rows = albums.Where(m => $"{m.AlbumArtist} {m.AlbumTitle} {m.AssetKey} {m.ReleaseId}".Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
             panel.Children.Clear();
             if (rows.Length == 0)
             {
@@ -30,12 +30,14 @@ internal partial class Shell
                 var track = library.GetValueOrDefault(mapping.Identity);
                 var row = Cols("66", "1.4*", "*", "108");
                 Place(row, Art(track?.Cover ?? "", 50));
-                var names = V(T(mapping.AlbumTitle, 18, 600), Space(4), T(mapping.AlbumArtist, 16, 400, Muted));
+                string scope = mapping.ReleaseId == "" ? "Artist and title" : $"Release {mapping.ReleaseId[..8]}";
+                string label = duplicates.Contains(mapping.NameIdentity) ? scope + " · " + mapping.AlbumArtist : mapping.AlbumArtist;
+                var names = V(T(mapping.AlbumTitle, 18, 600), Space(4), T(label, 16, 400, Muted));
                 names.VerticalAlignment = VerticalAlignment.Center;
-                names.ToolTip = mapping.AlbumTitle + "\n" + mapping.AlbumArtist;
+                names.ToolTip = mapping.AlbumTitle + "\n" + mapping.AlbumArtist + "\n" + (mapping.ReleaseId == "" ? scope : mapping.ReleaseId);
                 Place(row, Pad(names, 0, 0, 16, 0), 0, 1);
                 bool saved = mapping.AssetKey != "";
-                var key = T(saved ? mapping.AssetKey : "—", 16, 400, Muted);
+                var key = T(mapping.AssetKey == AssetsConfig.DefaultKey ? "Default image" : saved ? mapping.AssetKey : "—", 16, 400, Muted);
                 key.ToolTip = mapping.AssetKey;
                 Place(row, Pad(key, 0, 0, 14, 0), 0, 2);
                 Place(row, Right(ActionButton(saved ? "Edit" : "Map", () => EditDiscordArtwork(mapping, track, Back))), 0, 3);
@@ -51,8 +53,8 @@ internal partial class Shell
             actions.Children.Add(Gap(22));
         }
         actions.Children.Add(ActionButton("New mapping", () => EditDiscordArtwork(null, null, Back), true));
-        Dialog("Discord artwork", V(Input(searchBox, "Search by artist, album or asset key", true), Space(12), panel,
-            Space(14), Rule(), Space(18), Pair(T($"{assets.AlbumArtMappings.Length:N0} mapped", 17, 400, Muted), actions)), 820, searchBox);
+        Dialog("Discord artwork", V(Input(searchBox, "Search by artist, album, release ID or asset key", true), Space(12), panel,
+            Space(14), Rule(), Space(18), Pair(T($"{albums.Count(m => m.AssetKey != ""):N0} mapped", 17, 400, Muted), actions)), 820, searchBox);
     }
 
     void EditDiscordArtwork(Mapping? album, Song? track, Action? back = null)
@@ -76,7 +78,7 @@ internal partial class Shell
         }
         void Save()
         {
-            var input = new Mapping(artist.Text, title.Text, Mapping.KeyFromInput(key.Text)).Normalized();
+            var input = new Mapping(artist.Text, title.Text, Mapping.KeyFromInput(key.Text), album?.ReleaseId ?? "").Normalized();
             if (input.AssetKey == "")
             {
                 feedback.Text = "Enter an asset key or image filename without the folder path.";
@@ -117,12 +119,25 @@ internal partial class Shell
             labels.ToolTip = title.Text + "\n" + artist.Text;
             Place(info, labels, 0, 1);
             content.Children.Add(info);
+            content.Children.Add(Space(12));
+            content.Children.Add(T(album!.ReleaseId == "" ? "Applies by album artist and title." :
+                $"MusicBrainz release · {album.ReleaseId}", 15, 400, Muted));
         }
         key.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Save(); } };
         var buttons = H(ActionButton("Cancel", Finish), Gap(12), ActionButton("Save", Save, true));
-        content.Children.Add(V(Space(22), Pair(T("Discord asset key", 16, 500, Muted), Link("Open Art Assets", OpenPortal)),
-            Space(6), Input(key, "Asset key or uploaded image filename"), Pad(feedback, 0, 7, 0, 15),
-            saved == null ? Right(buttons) : Pair(LeftAligned(Link("Remove mapping", () => Apply(assets.Remove(saved)))), buttons)));
+        var links = H(Link("Use default", () => key.Text = AssetsConfig.DefaultKey), Gap(20),
+            Link("Open Art Assets", OpenPortal));
+        UIElement footer = Right(buttons);
+        if (saved != null)
+        {
+            // A release can inherit a shared rule. Removing it here would affect other editions.
+            var action = album!.ReleaseId != "" && saved.ReleaseId == ""
+                ? Link("Edit name mapping", () => EditDiscordArtwork(saved, null, () => EditDiscordArtwork(album, track, back)))
+                : Link(saved.ReleaseId == "" ? "Remove mapping" : "Reset to automatic", () => Apply(assets.Remove(saved)));
+            footer = Pair(LeftAligned(action), footer);
+        }
+        content.Children.Add(V(Space(22), Pair(T("Discord asset key", 16, 500, Muted), links),
+            Space(6), Input(key, "Asset key or uploaded image filename"), Pad(feedback, 0, 7, 0, 15), footer));
         Dialog("Discord artwork", content, 640, manual ? artist : key);
     }
 }

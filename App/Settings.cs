@@ -242,10 +242,38 @@ internal partial class Shell
         DiscordDialog();
         capture("Discord");
         Dismiss();
+        DiscordArtwork();
+        capture("ArtworkMappings");
+        Dismiss();
+        if (song != null)
+        {
+            var original = assets;
+            var example = new Song { Album = song.Album, AlbumArtist = song.AlbumArtist, Cover = song.Cover,
+                Release = "11111111-2222-3333-4444-555555555555" };
+            var mapping = Mapping.For(example);
+            try
+            {
+                // Use an in-memory example to exercise an inherited rule without sending presence.
+                assets = new AssetsConfig("", [mapping with { ReleaseId = "", AssetKey = "example_cover" }]);
+                var inherited = assets;
+                EditDiscordArtwork(mapping, example);
+                capture("ArtworkRelease");
+                void Click(string name) => Descendants<Button>(overlay!).Single(b =>
+                    System.Windows.Automation.AutomationProperties.GetName(b) == name)
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Click("Use default");
+                if (Descendants<TextBox>(overlay!).Single().Text != AssetsConfig.DefaultKey)
+                    throw new InvalidOperationException("Default artwork was not staged.");
+                Click("Cancel");
+                if (overlay != null || assets != inherited)
+                    throw new InvalidOperationException("Cancel changed the artwork mapping.");
+            }
+            finally { assets = original; }
+        }
         ExportDialog();
         capture("Export");
         Dismiss();
         Csv.Export(Path.Combine(Program.Root, "check.csv"), songs);
-        File.AppendAllText(Path.Combine(Program.Root, "checks.txt"), $"{assets.AlbumArtMappings.Length} mappings, {assets.AlbumArtMappings.Select(x => x.AssetKey).Distinct().Count()} asset keys, ID configured {assets.ApplicationId.Length > 0}\n");
+        File.AppendAllText(Path.Combine(Program.Root, "checks.txt"), $"{assets.AllMappings.Count()} mappings, {assets.AllMappings.Select(x => x.AssetKey).Distinct().Count()} asset keys, ID configured {assets.ApplicationId.Length > 0}\n");
     }
 }

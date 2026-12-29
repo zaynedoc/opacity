@@ -198,6 +198,7 @@ if (Environment.GetEnvironmentVariable("OPACITY_TEST_MB") is string cache)
     var results = await mb.Search("", "", release.Barcode, default);
     Check(results.Any(r => r.Id == release.Id), "barcode result");
 }
+ArtworkChecks.Run(store, Check);
 await MusicBrainzChecks.Run(args[0], Check);
 await RelocationChecks.Run(args[0], Check);
 ListeningChecks.Run(args[0], Check);
